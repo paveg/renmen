@@ -4,11 +4,11 @@ import { setLines, widest, type Shape } from "./scene.ts";
 import { wrap, type Line } from "./text.ts";
 import { TYPE } from "./theme.ts";
 
-const TITLE_LEADING = 24;
-const SUB_LEADING = 20;
-const GAP = 3;
-const PAD_X = 20;
-const PAD_Y = 14;
+const TITLE_LEADING = 25;
+const SUB_LEADING = 21;
+const GAP = 1;
+const PAD_X = 18;
+const PAD_Y = 13;
 
 /** The words inside a box: a bold title over an optional explanation. */
 export interface Label {
@@ -27,7 +27,7 @@ export interface Label {
 export function label(item: Item, max: number): Label {
   const explain = (measure: number) => (item.sub ? wrap(item.sub, TYPE.body, "medium", measure) : []);
   const long = item.form === "box" && explain(max).length > 2;
-  const measure = long ? Math.max(max, 230) : max;
+  const measure = long ? Math.max(max, 290) : max;
   const title = wrap(item.title, TYPE.label, "bold", measure);
   const sub = explain(measure);
   const text = Math.ceil(Math.max(widest(title, TYPE.label, "bold"), widest(sub, TYPE.body, "medium")));

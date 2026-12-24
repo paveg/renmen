@@ -11,7 +11,7 @@ export async function toPng(svg: string, scale: number): Promise<Uint8Array> {
   await ready;
   const image = new Resvg(svg, {
     fitTo: { mode: "zoom", value: scale },
-    font: { fontBuffers: Object.values(FONTS).map((font) => font.data), defaultFontFamily: "Zen Maru Gothic" },
+    font: { fontBuffers: Object.values(FONTS).map((font) => font.data), defaultFontFamily: "Shantell Sans" },
   });
   return image.render().asPng();
 }

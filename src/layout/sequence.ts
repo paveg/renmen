@@ -4,7 +4,7 @@ import { MARGIN, TIP, setLines, widest, type Point, type Scene, type Shape } fro
 import { wrap } from "../text.ts";
 import { TYPE } from "../theme.ts";
 
-const LEADING = 20;
+const LEADING = 21;
 const LOOP = 30;
 
 export function layoutSequence(diagram: Sequence, { measure }: { measure: number }): Scene {

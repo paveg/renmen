@@ -13,14 +13,14 @@ export interface FlowOptions {
   measure: number;
 }
 
-const NODE_GAP = 26;
+const NODE_GAP = 24;
 const PASS_GAP = 18;
-const LINK_GAP = 56;
+const LINK_GAP = 48;
 const GROUP_PAD = 20;
 const TRACK = 14;
-const LABEL_LEADING = 20;
-const HEADING_LEADING = 21;
-const SIDE_HEADING = 96;
+const LABEL_LEADING = 21;
+const HEADING_LEADING = 22;
+const SIDE_HEADING = 112;
 const ZONE_PAD = 20;
 const ZONE_LABEL = 28;
 
@@ -252,7 +252,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   const apart = (a: Slot, b: Slot) => {
     const joined = linksBetween(a, b);
     const wide = Math.max(0, ...joined.map(({ edge }) => labelWidth(edge)));
-    const gap = joined.length ? Math.max(LINK_GAP, down && wide ? wide + 40 : 0) : a.via || b.via ? PASS_GAP : NODE_GAP;
+    const gap = joined.length ? Math.max(LINK_GAP, down && wide ? wide + 34 : 0) : a.via || b.via ? PASS_GAP : NODE_GAP;
     return a.room / 2 + a.trail + gap + b.lead + b.room / 2;
   };
   const distances = (slots: Slot[]) => slots.slice(1).map((slot, i) => apart(slots[i], slot));
@@ -354,7 +354,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   for (const { from, to, loop } of segments) {
     if (loop) continue;
     for (const [port, other] of [[to, from], [from, to]]) {
-      const slack = port.slot.node?.form === "decision" ? 14 : Math.min(30, port.slot.size / 2 - 24);
+      const slack = port.slot.node?.form === "decision" ? 14 : Math.min(40, port.slot.size / 2 - 24);
       const alone = !port.slot.via && port.segments.length === 1 && sides.get(`${port.slot.id}\0${port.side}`)!.length === 1;
       // Down the page, the label of a group sits to the left of the first line into it.
       const labelled = down && port.side === "start" && port.slot.lead > 0 && other.at < port.at;
@@ -416,7 +416,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     }
     const tail = room(false) + opens(index + 1, room(false));
     const steepest = Math.max(0, ...here.map(span));
-    const sweep = down ? Math.min(84, 48 + steepest * 0.12) : Math.min(96, 56 + steepest * 0.16);
+    const sweep = down ? Math.min(72, 40 + steepest * 0.1) : Math.min(80, 44 + steepest * 0.14);
     gutters.push({ main, size: lead + sweep + tail, bend: main + lead, level: main + lead + sweep });
     main += lead + sweep + tail;
   });

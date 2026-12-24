@@ -14,7 +14,7 @@ export function around(form: Form, width: number, height: number): { width: numb
   switch (form) {
     case "decision": {
       // A rectangle fits a diamond when its shares of the two diagonals add up to 1. Keep the diamond flat.
-      const text = height - 16;
+      const text = height - 14;
       const across = width + text / FLAT;
       return { width: Math.ceil(across), height: Math.ceil(across * FLAT) };
     }
@@ -25,8 +25,8 @@ export function around(form: Form, width: number, height: number): { width: numb
     case "pill": {
       // The round ends cut the corners of the text: widen by what they take there.
       const radius = height / 2;
-      const corner = Math.max(0, radius - 12);
-      return { width: Math.ceil(Math.max(height, width - 16 + 2 * (radius - Math.sqrt(radius ** 2 - corner ** 2)))), height };
+      const corner = Math.max(0, radius - 11);
+      return { width: Math.ceil(Math.max(height, width - 12 + 2 * (radius - Math.sqrt(radius ** 2 - corner ** 2)))), height };
     }
     case "box":
       return { width, height };

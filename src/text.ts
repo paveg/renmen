@@ -1,10 +1,10 @@
 import { loadDefaultJapaneseParser } from "budoux";
 import { FONTS, type Face } from "./font.ts";
 
-/** A piece of text set in one face. */
+/** A piece of text set in one script's face. */
 export interface Run {
   text: string;
-  code: boolean;
+  script: "latin" | "kana" | "code";
 }
 export type Line = Run[];
 export type Weight = "medium" | "bold";
@@ -20,8 +20,8 @@ const CODE_SCALE = 0.94;
 const NOT_FIRST = /^[、。，．・·：；！？」』）】〉》〕ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ,.:;!?)\]}%]/u;
 const NOT_LAST = /[「『（【〈《〔(\[{]$/u;
 
-export const faceOf = (run: { code: boolean }, weight: Weight): Face => (run.code ? "code" : weight);
-export const sizeOf = (run: { code: boolean }, size: number): number => (run.code ? size * CODE_SCALE : size);
+export const faceOf = ({ script }: Run, weight: Weight): Face => (script === "latin" && weight === "bold" ? "latinBold" : script);
+export const sizeOf = ({ script }: Run, size: number): number => (script === "code" ? size * CODE_SCALE : size);
 
 /** Split `code` spans written in backticks from the text around them. */
 function toChars(source: string): Char[] {
@@ -41,11 +41,12 @@ function toChars(source: string): Char[] {
 function toRuns(chars: Char[]): Line {
   const runs: Line = [];
   for (const char of chars) {
-    // The code face has Latin only; anything else in a code span uses the text face.
-    const code = char.code && FONTS.code.advance(char.text) !== null;
     const last = runs.at(-1);
-    if (last && last.code === code) last.text += char.text;
-    else runs.push({ text: char.text, code });
+    // The code face has Latin only; anything else in a code span is set like the text around it.
+    const script = char.code && FONTS.code.advance(char.text) !== null ? "code" : FONTS.latin.advance(char.text) !== null ? "latin" : "kana";
+    const joins = char.text === " " && !char.code && last?.script === "kana";
+    if (last && (last.script === script || joins)) last.text += char.text;
+    else runs.push({ text: char.text, script });
   }
   return runs;
 }

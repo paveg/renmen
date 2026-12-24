@@ -68,12 +68,14 @@ export class Font {
   }
 }
 
-export type Face = "medium" | "bold" | "code";
+/** Latin has two weights of its own. Japanese has one, which the renderer thickens for bold. */
+export type Face = "latin" | "latinBold" | "kana" | "code";
 
 const load = (file: string) => new Font(readFileSync(new URL(`../fonts/${file}`, import.meta.url)));
 
 export const FONTS: Record<Face, Font> = {
-  medium: load("ZenMaruGothic-Medium.ttf"),
-  bold: load("ZenMaruGothic-Bold.ttf"),
+  latin: load("ShantellSans-Medium-Latin.ttf"),
+  latinBold: load("ShantellSans-Bold-Latin.ttf"),
+  kana: load("KleeOne-SemiBold.ttf"),
   code: load("MPLUS1Code-Medium-Latin.ttf"),
 };

@@ -20,7 +20,7 @@ function draw(shape: Shape, style: Style): string {
           const lone = centered && line.length === 1;
           const place = lone ? `x="${round(shape.x)}" text-anchor="middle"` : `x="${round(x)}"`;
           x += widthOf([run], size, weight);
-          const kind = face === "medium" ? "" : ` ${face}`;
+          const kind = `${weight === "bold" ? " bold" : ""}${run.script === "latin" ? "" : ` ${run.script}`}`;
           return `<text ${place} y="${round(shape.y)}" font-size="${round(sizeOf(run, size))}" class="t-${tone}${kind}" xml:space="preserve">${escape(run.text)}</text>`;
         })
         .join("");
@@ -77,22 +77,22 @@ export async function toSvg(scene: Scene, options: SvgOptions): Promise<string> 
   const scoped = (css: string) => css.replace(/(^|\})(?=\.)/g, `$1.${id} `);
 
   let fonts = "";
-  let [text, code] = ["", ""];
+  let [latin, kana, code] = ["", "", ""];
   if (options.embedFonts) {
     const faces = await Promise.all(
       [...charsByFace(scene)].map(async ([face, chars]) => {
         const data = await subsetFont(FONTS[face].data, chars, { targetFormat: "woff2", noLayoutClosure: true });
-        const family = face === "code" ? `${id}c` : id;
-        return `@font-face{font-family:${family};font-weight:${face === "bold" ? 700 : 500};src:url(data:font/woff2;base64,${Buffer.from(data).toString("base64")})}`;
+        const family = face === "code" ? `${id}c` : face === "kana" ? `${id}k` : id;
+        return `@font-face{font-family:${family};font-weight:${face === "latinBold" ? 700 : face === "kana" ? 600 : 500};src:url(data:font/woff2;base64,${Buffer.from(data).toString("base64")})}`;
       }),
     );
     fonts = faces.join("");
-    [text, code] = [`${id},`, `${id}c,`];
+    [latin, kana, code] = [`${id},`, `${id}k,`, `${id}c,`];
   }
   const css =
     fonts +
-    `.${id} text{font-family:${text}"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;font-weight:500}` +
-    scoped(`.bold{font-weight:700}.code{font-family:${code}"M PLUS 1 Code",monospace}.l{fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.b{stroke-width:1.4}.rule{stroke-width:1.2}.dash{stroke-dasharray:7 6}.frame{stroke-width:1}`) +
+    `.${id} text{font-family:${latin}"Shantell Sans",sans-serif;font-weight:500;stroke-width:0;stroke-linejoin:round}` +
+    scoped(`.bold{font-weight:700}.kana{font-family:${kana}"Klee One","Klee One SemiBold","Hiragino Maru Gothic ProN",sans-serif;font-weight:600;stroke-width:.012em}.kana.bold{stroke-width:.045em}.code{font-family:${code}"M PLUS 1 Code",monospace;font-weight:500}.l{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.b{stroke-width:1.3}.s-main{stroke-width:2.1}.rule{stroke-width:1.2}.dash{stroke-dasharray:7 6}.frame{stroke-width:1}`) +
     (options.mode === "auto" ? `${scoped(colors("light"))}@media(prefers-color-scheme:dark){${scoped(colors("dark"))}}` : scoped(colors(options.mode)));
   const mode = options.mode === "auto" ? "light" : options.mode;
   const page = options.background ? `<rect width="${width}" height="${height}" fill="${PAGE[mode].background}"/>` : "";

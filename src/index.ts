@@ -13,7 +13,7 @@ export type { Direction, Mode, Scene, Style };
 /** Below this, in px, the smallest text is reported as too small to read. */
 export const READABLE = 11;
 /** From this size up, larger text is not worth a taller diagram. */
-const COMFORTABLE = 12.5;
+const COMFORTABLE = 13;
 
 export interface LayoutOptions {
   /** Width in px of the column the diagram will be shown in. */
@@ -30,7 +30,7 @@ export interface Composition {
 /** Lay the diagram out several ways and keep the shortest that is shown near full size at `fit`, or else the one with the largest text. */
 export function compose(diagram: Diagram, { fit = 768, direction = "auto" }: LayoutOptions = {}): Composition {
   const directions: Direction[] = direction === "auto" ? ["right", "down"] : [direction];
-  const measures = [190, 160, 130];
+  const measures = [216, 184, 152];
   const scenes =
     diagram.kind === "sequence"
       ? measures.map((measure) => layoutSequence(diagram, { measure }))

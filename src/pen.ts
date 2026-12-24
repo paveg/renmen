@@ -43,7 +43,7 @@ function byHand(key: string, loose: number): Draw {
 
 /** The control points of a step on both axes: it leaves and arrives level with `axis`. */
 export function bend([x, y]: Point, [X, Y]: Point, axis: "x" | "y"): [Point, Point] {
-  const reach = 0.55;
+  const reach = 0.46;
   return axis === "x"
     ? [[x + (X - x) * reach, y], [X - (X - x) * reach, Y]]
     : [[x, y + (Y - y) * reach], [X, Y - (Y - y) * reach]];

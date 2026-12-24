@@ -22,7 +22,7 @@ export interface Scene {
   shapes: Shape[];
 }
 
-export const MARGIN = 24;
+export const MARGIN = 20;
 /** How far an arrow stops short of the shape it points at. */
 export const TIP = 3;
 

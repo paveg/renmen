@@ -9,6 +9,8 @@ Text in, one self-contained hand-drawn SVG out, in Japanese or English.
 [![CI](https://github.com/paveg/renmen/actions/workflows/ci.yml/badge.svg)](https://github.com/paveg/renmen/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+English · [日本語](README.ja.md)
+
 [Install](#install) · [Quick start](#quick-start) · [What it draws](#what-it-draws) ·
 [Options](#options) · [Library](#use-it-from-code) · [Limits](#limits) · [Syntax](docs/syntax.md)
 

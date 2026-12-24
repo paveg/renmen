@@ -29,6 +29,15 @@ test("the README opens with the text of the diagram it shows", () => {
   assert.ok(read("README.md").includes(read("examples/upload.renmen")));
 });
 
+test("the two READMEs have the same sections, images, options and commands", () => {
+  const [english, japanese] = ["README.md", "README.ja.md"].map((file) => {
+    const text = read(file);
+    const all = (pattern: RegExp) => [...text.matchAll(pattern)].map((match) => match[1]);
+    return { sections: all(/^(##) /gm).length, images: all(/!\[.*?\]\((.*?)\)/g), options: all(/^\| `(--.*?)` \|/gm), code: all(/```\w*\n(.*?)```/gs).map((code) => code.replace(/ +#.*/g, "")) };
+  });
+  assert.deepEqual(japanese, english);
+});
+
 test("the syntax lists every role, and the CLI prints it", () => {
   assert.deepEqual([...syntax.matchAll(/^\| `@(\w+)`/gm)].map((match) => match[1]), Object.keys(ROLES));
   const run = spawnSync(process.execPath, [new URL("../src/cli.ts", import.meta.url).pathname, "syntax"], { encoding: "utf8" });

@@ -86,6 +86,8 @@ A mistake in the source throws a `ParseError` whose `problems` each have a `line
 
 Use `<img>`. The SVG carries the characters it uses and both color modes, so it needs no web font and follows `prefers-color-scheme`. In Chrome it also follows the `color-scheme` of the page around it, so a site with its own dark-mode switch needs only `color-scheme: dark` on the dark side. Safari and Firefox are untested.
 
+A page that stays white for viewers in dark mode, such as a README on npm, needs `--background`: it fills the space behind the diagram, which is otherwise transparent. The diagrams here are drawn with it.
+
 ## Limits
 
 - Text widths ignore kerning.

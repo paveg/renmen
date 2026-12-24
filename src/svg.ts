@@ -1,14 +1,13 @@
 import { createHash } from "node:crypto";
 import subsetFont from "subset-font";
 import { FONTS, type Face } from "./font.ts";
-import { box, polyline } from "./pen.ts";
+import { box, head, trace } from "./pen.ts";
 import type { Scene, Shape } from "./scene.ts";
 import { faceOf, sizeOf, widthOf } from "./text.ts";
 import { colors, PAGE, type Mode, type Style } from "./theme.ts";
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]!);
 const round = (value: number) => Number(value.toFixed(1));
-const HEADS = { right: "l-8 -4.5v9z", left: "l8 -4.5v9z", down: "l-4.5 -8h9z", up: "l-4.5 8h9z" };
 
 function draw(shape: Shape, style: Style): string {
   switch (shape.type) {
@@ -33,15 +32,17 @@ function draw(shape: Shape, style: Style): string {
       return `<path d="${fill}" class="f-${shape.role}"/><path d="${line}" class="s-${shape.role} l b${dash}"/>`;
     }
     case "panel":
-      return `<rect x="${round(shape.x)}" y="${round(shape.y)}" width="${round(shape.width)}" height="${round(shape.height)}" rx="10" class="panel"/>`;
-    case "frame":
-      return `<path d="${box({ ...shape, form: "box" }, shape.key, style, true).line}" class="s-mute l frame"/>`;
+      return `<rect x="${round(shape.x)}" y="${round(shape.y)}" width="${round(shape.width)}" height="${round(shape.height)}" rx="16" class="panel"/>`;
+    case "frame": {
+      const { fill, line } = box({ ...shape, form: "box" }, shape.key, style, false);
+      return `<path d="${fill}" class="panel"/><path d="${line}" class="l frame"/>`;
+    }
     case "stroke": {
       const role = shape.role === "rule" ? "rule" : `s-${shape.role}`;
-      return `<path d="${polyline(shape.points, shape.key, style)}" class="${role} l${shape.dashed ? " dash" : ""}"/>`;
+      return `<path d="${trace(shape.points, shape.axis, shape.key, style, shape.dashed)}" class="${role} l${shape.dashed ? " dash" : ""}"/>`;
     }
     case "head":
-      return `<path d="M${round(shape.at[0])} ${round(shape.at[1])}${HEADS[shape.to]}" class="h-${shape.role}"/>`;
+      return `<path d="${head(shape.at, shape.to, shape.key, style)}" class="s-${shape.role} l"/>`;
   }
 }
 
@@ -91,7 +92,7 @@ export async function toSvg(scene: Scene, options: SvgOptions): Promise<string> 
   const css =
     fonts +
     `.${id} text{font-family:${text}"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;font-weight:500}` +
-    scoped(`.bold{font-weight:700}.code{font-family:${code}"M PLUS 1 Code",monospace}.l{fill:none;stroke-width:1.5;stroke-linecap:round}.b{stroke-width:1.3}.rule{stroke-width:1}.dash{stroke-dasharray:5 4}.frame{stroke-width:1.2;stroke-dasharray:2 5}`) +
+    scoped(`.bold{font-weight:700}.code{font-family:${code}"M PLUS 1 Code",monospace}.l{fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.b{stroke-width:1.4}.rule{stroke-width:1.2}.dash{stroke-dasharray:7 6}.frame{stroke-width:1}`) +
     (options.mode === "auto" ? `${scoped(colors("light"))}@media(prefers-color-scheme:dark){${scoped(colors("dark"))}}` : scoped(colors(options.mode)));
   const mode = options.mode === "auto" ? "light" : options.mode;
   const page = options.background ? `<rect width="${width}" height="${height}" fill="${PAGE[mode].background}"/>` : "";

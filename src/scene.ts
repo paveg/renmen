@@ -2,7 +2,10 @@ import type { Form } from "./parse.ts";
 import type { Role } from "./theme.ts";
 import { widthOf, type Line, type Weight } from "./text.ts";
 
-/** What a layout produces and the renderer draws. Coordinates are CSS px, y down. */
+/**
+ * What a layout produces and the renderer draws. Coordinates are CSS px, y down.
+ * A step of a stroke that moves on both axes is an S-curve, level with `axis` at both ends.
+ */
 export type Tone = Role | "ink" | "sub";
 export type Point = readonly [x: number, y: number];
 export type Shape =
@@ -10,8 +13,8 @@ export type Shape =
   | { type: "box"; form: Form; key: string; x: number; y: number; width: number; height: number; role: Role; dashed: boolean }
   | { type: "panel"; x: number; y: number; width: number; height: number }
   | { type: "frame"; key: string; x: number; y: number; width: number; height: number }
-  | { type: "stroke"; key: string; points: Point[]; role: Role | "rule"; dashed: boolean }
-  | { type: "head"; at: Point; to: "left" | "right" | "down" | "up"; role: Role };
+  | { type: "stroke"; key: string; points: Point[]; axis: "x" | "y"; role: Role | "rule"; dashed: boolean }
+  | { type: "head"; key: string; at: Point; to: "left" | "right" | "down" | "up"; role: Role };
 
 export interface Scene {
   width: number;
@@ -19,9 +22,9 @@ export interface Scene {
   shapes: Shape[];
 }
 
-export const MARGIN = 20;
-/** How far a line's tip stops short of the shape it points at, so the head covers the gap. */
-export const HEAD = 7;
+export const MARGIN = 24;
+/** How far an arrow stops short of the shape it points at. */
+export const TIP = 3;
 
 /** Set lines downward from `top`; returns the y below them. */
 export function setLines(

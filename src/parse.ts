@@ -191,7 +191,7 @@ export function parse(source: string): Diagram {
       }
       case "legend":
         belongs("flow");
-        legend.push({ role: role ?? "mute", dashed, text: rest });
+        legend.push({ role: role ?? "base", dashed, text: rest });
         return;
       case "edge": {
         belongs("flow");
@@ -205,7 +205,7 @@ export function parse(source: string): Diagram {
             if (from === to) fail(`${from.id} points at itself`);
             const edges = sections[from.section].edges;
             if (edges.some((edge) => edge.from === from && edge.to === to)) fail(`${from.id} -> ${to.id} is already drawn`);
-            edges.push({ from, to, role: role ?? "mute", dashed, label: match[3] ?? "" });
+            edges.push({ from, to, role: role ?? "base", dashed, label: match[3] ?? "" });
           }
         }
         return;
@@ -225,7 +225,7 @@ export function parse(source: string): Diagram {
           const at = actors.findIndex((actor) => actor.id === id);
           return at >= 0 ? at : fail(`no actor ${id}; define it above`);
         };
-        messages.push({ from: find(match[1]), to: find(match[2]), text: match[3], role: role ?? "mute", dashed });
+        messages.push({ from: find(match[1]), to: find(match[2]), text: match[3], role: role ?? "base", dashed });
         return;
       }
       default:

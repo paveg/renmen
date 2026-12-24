@@ -14,7 +14,7 @@ If `renmen` is not on PATH, write the file, say that it was not rendered, and po
 
 1. **Find the claim.** Finish the sentence "this diagram shows that …" and make it the `title`. If you cannot, the reader needs prose or a table instead.
 2. **Get the facts.** For a real system, read the code, config or docs first and use the real names of components, events and endpoints. Never invent one.
-3. **Pick the kind.** Stages, structure, fan-in and fan-out: a flow. System architecture: a flow with one lane per layer, and a `zone` around the layers inside a boundary (a VPC, a cluster, your own system). Who calls whom, in what order: a sequence.
+3. **Pick the kind.** Stages, structure, fan-in and fan-out: a flow. System architecture: a flow with one lane per layer, a `zone` around the layers inside a boundary (a VPC, a cluster, your own system), and a `group` around nodes inside one machine or service. A loop: two rows of nodes, joined within the end lanes. Who calls whom, in what order: a sequence.
 4. **Read the syntax:** `renmen syntax`.
 5. **Write and render:** `renmen diagram.renmen --fit <width of the page's text column in px>` (768 if unknown). An error names the line.
 6. **Read the PNG**, fix the text, and render again. Finish only after reading the PNG of the final file.
@@ -32,6 +32,7 @@ If `renmen` is not on PATH, write the file, say that it was not rendered, and po
 | You see | Change |
 |---|---|
 | a warning that text is too small | split the diagram, or move nodes so fewer share a lane; do not raise `--fit` past the real column |
+| a shape that does not suit the page | force it with `--direction right` or `--direction down` |
 | lines crossing | reorder the nodes within a lane, or move one to another lane |
 | a tangle around one node | give the edges one role so they join, or drop the minor ones |
 | a label breaking badly | shorten it; `\n` only as a last resort |

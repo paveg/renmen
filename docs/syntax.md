@@ -15,14 +15,17 @@ One statement per line. A line that starts with `#` is a comment. A file holds o
 
     lane heading | note        the next stage; end with ~ to shade it
       id label | explanation   a node in that lane (indented)
+      group label              a boundary around the nodes that follow in that lane; a bare group ends it
     edge a b -> c d : label    a line from each on the left to each on the right
     zone label                 a boundary around the lanes that follow; a bare zone ends it
     section heading            a separate flow below, with its own lanes
     legend text @role          an entry in the key
 
-- Nodes joined by an edge go in different lanes. An edge may skip lanes or point back.
+- An edge may stay in its lane, skip lanes or point back. Nodes joined within a lane read best next to each other.
+- End a node or an actor with a form: `[decision]` a diamond, `[store]` a cylinder, `[person]`, `[pill]` a start, an end or something outside.
 - Nodes keep the order they are written in, so write neighbours next to each other.
-- Edges into one node with the same role join into one line. A labelled edge stays apart.
+- Edges from one node, or into one, with the same role share a point there. A labelled edge has its own arrowhead.
+- An explanation of three lines or more is set from the left; use `\n` for a list.
 
 ```renmen
 title 支払いが失敗しても、注文は消えない
@@ -57,10 +60,10 @@ End a line with `~` for a dashed line, and with one role for its color. On an ed
 
 | Role | Use |
 |---|---|
-| `@base` | ordinary (default for nodes) |
+| `@base` | ordinary (default) |
 | `@main` | the main flow |
 | `@ok` | results, healthy states |
 | `@warn` | decisions, things to watch |
 | `@bad` | failures |
 | `@ext` | outside systems |
-| `@mute` | secondary (default for lines) |
+| `@mute` | secondary |

@@ -27,7 +27,7 @@ node dist/cli.js diagram.renmen
 
 This writes `diagram.svg` and `diagram.png` next to the input. `--help` lists the options. The ones that matter most:
 
-- `--fit <px>`: the width of the column the diagram will be shown in (default 768). renmen lays the diagram out rightward and downward and keeps the one whose text is largest at that width. It warns when the smallest text would drop below 11px.
+- `--fit <px>`: the width of the column the diagram will be shown in (default 768). renmen lays the diagram out rightward and downward and keeps the shortest one whose text stays near full size at that width. It warns when the smallest text would drop below 11px.
 - `--style sketch|clean`: hand-drawn lines (the default) or plain ones.
 
 ## Write a diagram
@@ -51,7 +51,7 @@ Use `<img>`. The SVG has both color modes and follows `prefers-color-scheme`. In
 
 - Text widths ignore kerning.
 - The fonts have no emoji; renmen stops and names the character.
-- Edges between nodes in one lane are not drawn.
+- A `group` frames nodes of one lane, and a `zone` frames whole lanes; frames of one kind do not nest.
 - A diagram with many lanes *and* many nodes per lane fits no narrow column. The warning means: split it.
 
 ## How it works

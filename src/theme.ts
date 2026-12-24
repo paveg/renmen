@@ -1,30 +1,30 @@
 /** Per role and mode: line, fill, text. */
 export const ROLES = {
-  base: { light: ["#b9bdc4", "#ffffff", "#1a1a1a"], dark: ["#5a5e64", "#1c1d1f", "#e8e8e6"] },
-  main: { light: ["#3b6fd4", "#eef4ff", "#1f4fa0"], dark: ["#6b9bf2", "#18243a", "#a9c7ff"] },
-  ok: { light: ["#2f8f5b", "#ecf8f0", "#1c6b3a"], dark: ["#4fb37e", "#13291d", "#8fe0b1"] },
-  warn: { light: ["#c9772b", "#fdf3e7", "#8a4a12"], dark: ["#dc9250", "#2f2114", "#f5bd85"] },
-  bad: { light: ["#cf4a3f", "#fdefed", "#a32a20"], dark: ["#ef7c72", "#351a18", "#ffb0a8"] },
-  ext: { light: ["#8460c9", "#f5f0fd", "#5a3d8a"], dark: ["#a68ae0", "#251c36", "#cfb9fb"] },
-  mute: { light: ["#8b9098", "#f4f4f2", "#5c5c5c"], dark: ["#83878e", "#1f1f1f", "#a3a3a0"] },
+  base: { light: ["#1e1e1e", "#ffffff", "#1e1e1e"], dark: ["#dededa", "#1b1c1e", "#f0f0ec"] },
+  main: { light: ["#1859c9", "#d9e8ff", "#123f91"], dark: ["#7fb0ff", "#17294a", "#c2d9ff"] },
+  ok: { light: ["#177245", "#d5f4e0", "#0f5432"], dark: ["#62cc94", "#12321f", "#aeeec8"] },
+  warn: { light: ["#b3540b", "#ffeacb", "#7d3a06"], dark: ["#f0a55c", "#3a2611", "#ffd3a3"] },
+  bad: { light: ["#c5302f", "#ffe0dc", "#951d1d"], dark: ["#ff8a80", "#421b19", "#ffc4bd"] },
+  ext: { light: ["#6b41c2", "#ebe1ff", "#4a2b8c"], dark: ["#b79bf5", "#2b1f47", "#dccfff"] },
+  mute: { light: ["#8a8a86", "#f3f2ef", "#666662"], dark: ["#8c8c88", "#1f1f1f", "#a9a9a4"] },
 } as const;
 export type Role = keyof typeof ROLES;
 export type Mode = "light" | "dark";
 export type Style = "sketch" | "clean";
 
 export const PAGE = {
-  light: { background: "#ffffff", ink: "#1a1a1a", sub: "#5c5c5c", panel: "#f6f6f4", rule: "#dcdcda" },
-  dark: { background: "#141414", ink: "#e8e8e6", sub: "#a3a3a0", panel: "#1d1d1d", rule: "#3a3a3a" },
+  light: { background: "#ffffff", ink: "#1e1e1e", sub: "#5a5a57", panel: "#f8f7f4", edge: "#8f8f8a", rule: "#cfcfca" },
+  dark: { background: "#141414", ink: "#f0f0ec", sub: "#adada8", panel: "#1e1e1d", edge: "#777772", rule: "#454542" },
 } as const;
 
-/** Text sizes in CSS px. Zen Maru Gothic's Latin is small (x-height 0.48 em), so nothing goes below 13. */
-export const TYPE = { title: 20, section: 16, label: 15, heading: 14, body: 13 } as const;
+/** Text sizes in CSS px. Zen Maru Gothic's Latin is small (x-height 0.48 em), so nothing goes below 14. */
+export const TYPE = { title: 24, section: 19, label: 17, heading: 15, body: 14 } as const;
 
 export function colors(mode: Mode): string {
   const page = PAGE[mode];
-  let css = `.t-ink{fill:${page.ink}}.t-sub{fill:${page.sub}}.panel{fill:${page.panel}}.rule{stroke:${page.rule}}`;
+  let css = `.t-ink{fill:${page.ink}}.t-sub{fill:${page.sub}}.panel{fill:${page.panel}}.frame{stroke:${page.edge}}.rule{stroke:${page.rule}}`;
   for (const [role, { [mode]: tone }] of Object.entries(ROLES)) {
-    css += `.t-${role}{fill:${tone[2]}}.f-${role}{fill:${tone[1]}}.s-${role}{stroke:${tone[0]}}.h-${role}{fill:${tone[0]}}`;
+    css += `.t-${role}{fill:${tone[2]}}.f-${role}{fill:${tone[1]}}.s-${role}{stroke:${tone[0]}}`;
   }
   return css;
 }

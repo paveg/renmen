@@ -1,11 +1,11 @@
 import { drawBox, label } from "../label.ts";
 import type { Sequence } from "../parse.ts";
-import { HEAD, MARGIN, setLines, widest, type Point, type Scene, type Shape } from "../scene.ts";
+import { MARGIN, TIP, setLines, widest, type Point, type Scene, type Shape } from "../scene.ts";
 import { wrap } from "../text.ts";
 import { TYPE } from "../theme.ts";
 
-const LEADING = 18;
-const LOOP = 26;
+const LEADING = 20;
+const LOOP = 30;
 
 export function layoutSequence(diagram: Sequence, { measure }: { measure: number }): Scene {
   const actors = diagram.actors.map((actor) => ({ actor, words: label(actor, measure * 0.8), x: 0 }));
@@ -15,7 +15,7 @@ export function layoutSequence(diagram: Sequence, { measure }: { measure: number
   });
 
   // Space between neighbours: room for their boxes, then for each message, shortest reach first.
-  const gaps = actors.map(({ words }, i) => (i === 0 ? words.width / 2 : (actors[i - 1].words.width + words.width) / 2 + 24));
+  const gaps = actors.map(({ words }, i) => (i === 0 ? words.width / 2 : (actors[i - 1].words.width + words.width) / 2 + 32));
   for (const { low, high, size } of messages.toSorted((a, b) => a.high - a.low - (b.high - b.low))) {
     if (low === high) {
       if (low + 1 < gaps.length) gaps[low + 1] = Math.max(gaps[low + 1], size + LOOP + 22);
@@ -33,8 +33,8 @@ export function layoutSequence(diagram: Sequence, { measure }: { measure: number
 
   const shapes: Shape[] = [];
   let y = MARGIN;
-  if (diagram.title) y = setLines(shapes, wrap(diagram.title, TYPE.title, "bold", width), MARGIN, y, { size: TYPE.title, leading: 30, weight: "bold", tone: "ink" });
-  if (diagram.lead) y = setLines(shapes, wrap(diagram.lead, TYPE.body, "medium", width), MARGIN, y + 2, { size: TYPE.body, leading: 21, tone: "sub" });
+  if (diagram.title) y = setLines(shapes, wrap(diagram.title, TYPE.title, "bold", width), MARGIN, y, { size: TYPE.title, leading: 34, weight: "bold", tone: "ink" });
+  if (diagram.lead) y = setLines(shapes, wrap(diagram.lead, TYPE.body, "medium", width), MARGIN, y + 2, { size: TYPE.body, leading: 22, tone: "sub" });
   if (diagram.title || diagram.lead) y += 18;
 
   const top = y;
@@ -47,26 +47,26 @@ export function layoutSequence(diagram: Sequence, { measure }: { measure: number
     const tone = role === "mute" || role === "base" ? "ink" : role;
     const a = actors[from].x;
     const b = actors[to].x;
-    y += 10;
+    y += 14;
     if (from === to) {
       const height = Math.max(18, lines.length * LEADING);
       const left = a + LOOP + 8;
       setLines(body, lines, left, y, { size: TYPE.body, leading: LEADING, tone });
       words.push({ left, right: left + size, top: y, bottom: y + lines.length * LEADING });
       const [start, end] = [y + height / 2 - 8, y + height / 2 + 8];
-      const points: Point[] = [[a, start], [a + LOOP, start], [a + LOOP, end], [a + HEAD, end]];
-      body.push({ type: "stroke", key: `message${i}`, points, role, dashed }, { type: "head", at: [a + 1, end], to: "left", role });
+      const points: Point[] = [[a, start], [a + LOOP, start], [a + LOOP, end], [a + TIP, end]];
+      body.push({ type: "stroke", key: `message${i}`, points, axis: "x", role, dashed }, { type: "head", key: `message${i}`, at: [a + TIP, end], to: "left", role });
       y += height + 6;
       return;
     }
     const middle = (a + b) / 2;
     const below = setLines(body, lines, middle, y, { size: TYPE.body, leading: LEADING, tone, centered: true });
     words.push({ left: middle - size / 2, right: middle + size / 2, top: y, bottom: below });
-    y = below + 4;
+    y = below + 6;
     const forward = b > a ? 1 : -1;
     body.push(
-      { type: "stroke", key: `message${i}`, points: [[a, y], [b - HEAD * forward, y]], role, dashed },
-      { type: "head", at: [b - forward, y], to: forward > 0 ? "right" : "left", role },
+      { type: "stroke", key: `message${i}`, points: [[a, y], [b - TIP * forward, y]], axis: "x", role, dashed },
+      { type: "head", key: `message${i}`, at: [b - TIP * forward, y], to: forward > 0 ? "right" : "left", role },
     );
     y += 6;
   });
@@ -76,7 +76,7 @@ export function layoutSequence(diagram: Sequence, { measure }: { measure: number
     const breaks = words.filter(({ left, right }) => left - 4 < at && at < right + 4);
     let start = top + boxHeight;
     for (const gap of [...breaks, { top: bottom, bottom }]) {
-      if (gap.top - start > 1) shapes.push({ type: "stroke", key: `${actor.id}|${Math.round(start)}`, points: [[at, start], [at, gap.top]], role: "rule", dashed: false });
+      if (gap.top - start > 1) shapes.push({ type: "stroke", key: `${actor.id}|${Math.round(start)}`, points: [[at, start], [at, gap.top]], axis: "y", role: "rule", dashed: false });
       start = gap.bottom;
     }
     drawBox(shapes, actor, text, { x: at - text.width / 2, y: top, width: text.width, height: boxHeight });

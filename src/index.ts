@@ -12,6 +12,8 @@ export type { Direction, Mode, Scene, Style };
 
 /** Below this, in px, the smallest text is reported as too small to read. */
 export const READABLE = 11;
+/** From this size up, larger text is not worth a taller diagram. */
+const COMFORTABLE = 12.5;
 
 export interface LayoutOptions {
   /** Width in px of the column the diagram will be shown in. */
@@ -25,16 +27,19 @@ export interface Composition {
   warnings: string[];
 }
 
-/** Lay the diagram out several ways and keep the one whose text is largest at `fit`, then the shortest. */
+/** Lay the diagram out several ways and keep the shortest that is shown near full size at `fit`, or else the one with the largest text. */
 export function compose(diagram: Diagram, { fit = 768, direction = "auto" }: LayoutOptions = {}): Composition {
   const directions: Direction[] = direction === "auto" ? ["right", "down"] : [direction];
-  const measures = [168, 136, 108];
+  const measures = [190, 160, 130];
   const scenes =
     diagram.kind === "sequence"
       ? measures.map((measure) => layoutSequence(diagram, { measure }))
       : directions.flatMap((way) => measures.map((measure) => layoutFlow(diagram, { direction: way, measure })));
   const sized = scenes.map((scene) => ({ scene, smallest: TYPE.body * Math.min(1, fit / scene.width) }));
-  const best = sized.reduce((a, b) => (b.smallest > a.smallest || (b.smallest === a.smallest && b.scene.height < a.scene.height) ? b : a));
+  const best = sized.reduce((a, b) => {
+    const [now, then] = [Math.min(b.smallest, COMFORTABLE), Math.min(a.smallest, COMFORTABLE)];
+    return now > then || (now === then && b.scene.height < a.scene.height) ? b : a;
+  });
   const warnings =
     best.smallest < READABLE
       ? [`the smallest text is ${best.smallest.toFixed(1)}px when shown ${fit}px wide (the diagram is ${best.scene.width}px); split it, or shorten its labels`]

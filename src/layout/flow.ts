@@ -1,7 +1,7 @@
 import { inset } from "../form.ts";
 import { drawBox, label, type Label } from "../label.ts";
 import type { Edge, Flow, FlowNode, Section } from "../parse.ts";
-import { HEAD, MARGIN, mean, setLines, widest, type Point, type Scene, type Shape } from "../scene.ts";
+import { MARGIN, mean, setLines, TIP, widest, type Point, type Scene, type Shape } from "../scene.ts";
 import { wrap, type Line } from "../text.ts";
 import { TYPE } from "../theme.ts";
 
@@ -13,17 +13,16 @@ export interface FlowOptions {
   measure: number;
 }
 
-const NODE_GAP = 18;
-const PASS_GAP = 14;
-const LINK_GAP = 44;
-const GROUP_PAD = 12;
-const TRACK = 12;
-const LANE_PAD = 14;
-const LABEL_LEADING = 18;
-const HEADING_LEADING = 19;
-const SIDE_HEADING = 88;
-const ZONE_PAD = 16;
-const ZONE_LABEL = 24;
+const NODE_GAP = 26;
+const PASS_GAP = 18;
+const LINK_GAP = 56;
+const GROUP_PAD = 20;
+const TRACK = 14;
+const LABEL_LEADING = 20;
+const HEADING_LEADING = 21;
+const SIDE_HEADING = 96;
+const ZONE_PAD = 20;
+const ZONE_LABEL = 28;
 
 /** A node, or the point where a long edge passes through a lane. */
 interface Slot {
@@ -50,9 +49,6 @@ interface Port {
   at: number;
   labelled: boolean;
 }
-interface Track {
-  main: number;
-}
 /** An edge between neighbours in one lane, drawn straight across the gap between them. */
 interface Link {
   edge: Edge;
@@ -64,7 +60,7 @@ interface Link {
 }
 interface Group {
   lane: number;
-  label: string;
+  label: Line[];
   first: Slot;
   last: Slot;
   before: number;
@@ -82,7 +78,8 @@ interface Segment {
   loop: boolean;
   from: Port;
   to: Port;
-  track: Track;
+  /** For a loop, where it turns back. */
+  track: number;
   gutter: number;
 }
 interface LaneBox {
@@ -97,9 +94,10 @@ interface Placed {
   segments: Segment[];
   links: Link[];
   groups: Group[];
-  gutters: { main: number; size: number }[];
+  /** Lines cross a gutter in S-curves that all share the stretch from `bend` to `level`, so two cross only when their ends are in opposite orders. */
+  gutters: { main: number; size: number; bend: number; level: number }[];
   /** Where each zone's frame starts before its first lane, and ends after its last. */
-  zones: { first: number; last: number; before: number; after: number }[];
+  zones: { first: number; last: number; before: number; after: number; low: number; high: number }[];
   main: number;
   crossStart: number;
   cross: number;
@@ -126,8 +124,10 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   const down = direction === "down";
   const slotOf = new Map<FlowNode, Slot>();
   const lanes = section.lanes.map((lane, index): LaneBox => {
+    // Across the page a lane is as wide as its widest box, so the others need not break their lines sooner.
+    const widths = down ? [] : lane.nodes.filter(({ form }) => form !== "decision").map((node) => label(node, measure).text);
     const slots = lane.nodes.map((node): Slot => {
-      const words = label(node, measure);
+      const words = label(node, Math.max(measure, ...widths));
       const size = down ? Math.max(84, words.width) : words.height;
       const slot: Slot = { id: node.id, node, words, lane: index, size, room: size, depth: 0, lead: 0, trail: 0, center: 0, via: "" };
       slotOf.set(node, slot);
@@ -144,10 +144,10 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     };
   });
 
-  // Ports: edges of one kind share one, so a fan reads as one trunk. A labelled edge keeps its own.
+  // Ports: edges of one kind leave from one point and arrive at one. Labels sit at arrowheads, so there each label has its own.
   const ports = new Map<string, Port>();
-  const portOf = (slot: Slot, side: Port["side"], edge: Edge, loop: string): Port => {
-    const key = [slot.id, side, loop, ...(slot.via ? [] : [edge.role, edge.dashed, edge.label])].join("\0");
+  const portOf = (slot: Slot, side: Port["side"], edge: Edge, loop: string, arriving: boolean): Port => {
+    const key = [slot.id, side, loop, ...(slot.via ? [] : [edge.role, edge.dashed, arriving ? edge.label : "", arriving])].join("\0");
     let port = ports.get(key);
     if (!port) ports.set(key, (port = { slot, side, segments: [], at: 0, labelled: false }));
     return port;
@@ -155,8 +155,8 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   const segments: Segment[] = [];
   const links: Link[] = [];
   const connect = (edge: Edge, near: Slot, far: Slot, reversed: boolean, loop = false) => {
-    const to = portOf(far, loop ? "end" : "start", edge, loop ? "in" : "");
-    const segment: Segment = { edge, near, far, reversed, loop, from: portOf(near, "end", edge, loop ? "out" : ""), to, track: { main: 0 }, gutter: near.lane };
+    const to = portOf(far, loop ? "end" : "start", edge, loop ? "in" : "", !reversed);
+    const segment: Segment = { edge, near, far, reversed, loop, from: portOf(near, "end", edge, loop ? "out" : "", reversed), to, track: 0, gutter: near.lane };
     segment.from.segments.push(segment);
     segment.to.segments.push(segment);
     segments.push(segment);
@@ -203,16 +203,23 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     const { slot } = group[0];
     const labels = group.filter((port) => port.labelled).map((port) => Math.max(...port.segments.map((s) => labelWidth(s.edge))));
     const longest = Math.max(0, ...labels);
-    const step = labels.length === 0 ? 14 : down ? longest + 20 : 21;
+    const step = labels.length === 0 ? 18 : down ? longest + 24 : 26;
     steps.set(group, step);
-    slot.size = Math.max(slot.size, (group.length - 1) * step + (labels.length && !down ? 42 : 24));
-    slot.room = Math.max(slot.room, slot.size, labels.length && down ? (group.length - 1) * step + 2 * (longest + 12) : 0);
+    slot.size = Math.max(slot.size, (group.length - 1) * step + (labels.length && !down ? 50 : 32));
+    slot.room = Math.max(slot.room, slot.size, labels.length && down ? (group.length - 1) * step + 2 * (longest + 14) : 0);
+  }
+
+  // Boxes of a lane that are nearly the same size are made the same.
+  for (const { slots } of lanes) {
+    const plain = slots.filter(({ node }) => node && node.form !== "decision");
+    const largest = Math.max(0, ...plain.map(({ size }) => size));
+    for (const slot of plain) if (slot.size > largest * (down ? 0.62 : 0.85)) [slot.size, slot.room] = [largest, Math.max(slot.room, largest)];
   }
 
   for (const { edge, paired } of links) {
     const lane = lanes[edge.from.lane];
     const long = labelWidth(edge);
-    lane.size = Math.max(lane.size, down ? (long ? (paired ? 72 : 48) : 0) : 2 * (long + (paired ? 26 : 16)));
+    lane.size = Math.max(lane.size, down ? (long ? (paired ? 80 : 56) : 0) : 2 * (long + (paired ? 28 : 18)));
   }
   // Boxes in a lane share one depth. A diamond, and down the page a pill, would lose its shape to that.
   const own = ({ node }: Slot) => node!.form === "decision" || (down && node!.form === "pill");
@@ -226,16 +233,18 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     lane.groups.map((text, group): Group => {
       const members = lane.nodes.filter((node) => node.group === group).map((node) => slotOf.get(node)!);
       const [first, last] = [members[0], members.at(-1)!];
-      const long = widest(wrap(text, TYPE.body, "bold", 1e6), TYPE.body, "bold");
+      const host = lanes[index];
+      // Across the page, a line from the neighbour above comes in through the middle of the frame's top.
+      const entered = links.some(({ second }) => second === first);
+      const label = wrap(text, TYPE.body, "bold", down ? 1e6 : entered ? host.size / 2 - 10 : host.size);
+      const long = widest(label, TYPE.body, "bold");
       // Down the page, lines reach the first box from above, so the label must end before the first of them.
       const ports = sides.get(`${first.id}\0start`) ?? [];
       const reach = ((ports.length - 1) / 2) * (steps.get(ports) ?? 0);
-      first.lead = down ? Math.max(GROUP_PAD, long + 22 + Math.max(0, reach) - first.room / 2) : GROUP_PAD + LABEL_LEADING + 4;
+      first.lead = down ? Math.max(GROUP_PAD, long + 28 + Math.max(0, reach) - first.room / 2) : GROUP_PAD + label.length * LABEL_LEADING;
       last.trail = GROUP_PAD;
-      // Across the page, a line from the neighbour above comes in through the middle of the frame's top.
-      const entered = links.some(({ second }) => second === first);
-      if (!down) lanes[index].size = Math.max(lanes[index].size, entered ? 2 * (long + 10) : long + 4);
-      return { lane: index, label: text, first, last, before: 0, after: 0 };
+      if (!down) host.size = Math.max(host.size, entered ? 2 * (long + 10) : long);
+      return { lane: index, label, first, last, before: 0, after: 0 };
     }),
   );
   const linksBetween = (a: Slot, b: Slot) => links.filter(({ first, second }) => first === a && second === b);
@@ -243,7 +252,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   const apart = (a: Slot, b: Slot) => {
     const joined = linksBetween(a, b);
     const wide = Math.max(0, ...joined.map(({ edge }) => labelWidth(edge)));
-    const gap = joined.length ? Math.max(LINK_GAP, down && wide ? wide + 32 : 0) : a.via || b.via ? PASS_GAP : NODE_GAP;
+    const gap = joined.length ? Math.max(LINK_GAP, down && wide ? wide + 40 : 0) : a.via || b.via ? PASS_GAP : NODE_GAP;
     return a.room / 2 + a.trail + gap + b.lead + b.room / 2;
   };
   const distances = (slots: Slot[]) => slots.slice(1).map((slot, i) => apart(slots[i], slot));
@@ -279,7 +288,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
         lane.slots.map((slot) => {
           const both = [...(before.get(slot) ?? []), ...(after.get(slot) ?? [])];
           const near = round >= 20 ? both : ((forward ? before : after).get(slot) ?? []);
-          return [slot, near.length ? mean(near.map((other) => other.center)) : slot.center];
+          return [slot, near.length ? median(near.map((other) => other.center)) : slot.center];
         }),
       );
       const real = runs(lane.slots.filter((slot) => !slot.via));
@@ -295,6 +304,34 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     }
   }
 
+  // A long edge runs straight through the lanes it passes: between their boxes if one line fits, else around them all.
+  const chains = Map.groupBy(lanes.flatMap(({ slots }) => slots.filter(({ via }) => via)), ({ via }) => via);
+  /** The stretch of the cross axis free beside every slot of a chain. */
+  const beside = (chain: Slot[]): [number, number] => {
+    const free = chain.map((pass) => {
+      const { slots } = lanes[pass.lane];
+      const [last, next] = [slots[slots.indexOf(pass) - 1], slots[slots.indexOf(pass) + 1]];
+      return [last ? last.center + apart(last, pass) : -Infinity, next ? next.center - apart(pass, next) : Infinity];
+    });
+    return [Math.max(...free.map(([start]) => start)), Math.min(...free.map(([, end]) => end))];
+  };
+  for (const chain of chains.values()) {
+    const [low, high] = beside(chain);
+    const middle = mean(chain.map(({ center }) => center));
+    if (low <= high) {
+      for (const pass of chain) pass.center = Math.min(high, Math.max(low, middle));
+      continue;
+    }
+    const others = (pass: Slot) => lanes[pass.lane].slots.filter((slot) => slot !== pass);
+    const right = Math.max(...chain.flatMap((pass) => others(pass).slice(-1).map((slot) => slot.center + apart(slot, pass))));
+    const left = Math.min(...chain.flatMap((pass) => others(pass).slice(0, 1).map((slot) => slot.center - apart(pass, slot))));
+    const onRight = right - middle <= middle - left;
+    for (const pass of chain) {
+      lanes[pass.lane].slots = onRight ? [...others(pass), pass] : [pass, ...others(pass)];
+      pass.center = onRight ? right : left;
+    }
+  }
+
   for (const port of ports.values()) port.at = port.slot.center;
   for (const [group, step] of steps) {
     const target = (port: Port) => mean(port.segments.map((s) => (port === s.from ? s.far : s.near).center));
@@ -302,33 +339,48 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     group.forEach((port, i) => (port.at = port.slot.center + (i - (group.length - 1) / 2) * step));
   }
 
+  // With the ports known, line the passing stretch up with an end of its edge where there is room.
+  for (const chain of chains.values()) {
+    const [low, high] = beside(chain);
+    if (low > high) continue;
+    const ends = segments.filter(({ near, far }) => chain.includes(near) !== chain.includes(far)).map((s) => (chain.includes(s.near) ? s.to : s.from).at);
+    const clamp = (value: number) => Math.min(high, Math.max(low, value));
+    const at = ends.toSorted((a, b) => Math.abs(clamp(a) - a) - Math.abs(clamp(b) - b))[0];
+    for (const pass of chain) pass.center = clamp(at);
+    for (const port of ports.values()) if (chain.includes(port.slot)) port.at = port.slot.center;
+  }
+
   // A port with one line and its side to itself can move a little to spare the line a kink.
   for (const { from, to, loop } of segments) {
     if (loop) continue;
     for (const [port, other] of [[to, from], [from, to]]) {
+      const slack = port.slot.node?.form === "decision" ? 14 : Math.min(30, port.slot.size / 2 - 24);
       const alone = !port.slot.via && port.segments.length === 1 && sides.get(`${port.slot.id}\0${port.side}`)!.length === 1;
-      if (alone && Math.abs(port.at - other.at) <= 10) port.at = other.at;
+      // Down the page, the label of a group sits to the left of the first line into it.
+      const labelled = down && port.side === "start" && port.slot.lead > 0 && other.at < port.at;
+      if (alone && !labelled && Math.abs(port.at - other.at) <= slack) port.at = other.at;
     }
   }
 
-  // Gutters: one track per bundle, in the order that crosses least.
   const gutters: Placed["gutters"] = [];
   const zones: Placed["zones"] = section.zones.map((_, zone) => ({
     first: section.lanes.findIndex((lane) => lane.zone === zone),
     last: section.lanes.findLastIndex((lane) => lane.zone === zone),
     before: 0,
     after: 0,
+    low: 0,
+    high: 0,
   }));
   let main = 0;
   /** Room for a frame's edge outside a lane, clear of the labels beside the lane's arrows. */
   const opens = (index: number, labels: number) => {
     let out = labels;
     const inner = groups.filter(({ lane }) => lane === index);
-    if (inner.length) out += GROUP_PAD + (down ? LABEL_LEADING + 4 : 0);
+    if (inner.length) out += GROUP_PAD + (down ? LABEL_LEADING : 0);
     for (const group of inner) group.before = out;
     const zone = zones.find(({ first }) => first === index);
     if (zone) zone.before = out += ZONE_PAD + (down ? ZONE_LABEL : 0);
-    return out === labels ? 0 : out + 6 - labels;
+    return out === labels ? 0 : out + 8 - labels;
   };
   const closes = (index: number, labels: number) => {
     let out = labels;
@@ -337,7 +389,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     for (const group of inner) group.after = out;
     const zone = zones.find(({ last }) => last === index);
     if (zone) zone.after = out += ZONE_PAD;
-    return out === labels ? 0 : out + 6 - labels;
+    return out === labels ? 0 : out + 8 - labels;
   };
   lanes.forEach((lane, index) => {
     if (index === 0) main += opens(0, 0);
@@ -346,77 +398,51 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     const within = segments.filter((segment) => segment.gutter === index);
     const here = within.filter((segment) => !segment.loop);
     const loops = within.filter((segment) => segment.loop);
-    const bundles = new Map<Port, Track>();
-    for (const segment of here) {
-      const key = segment.to.segments.length > 1 ? segment.to : segment.from;
-      segment.track = bundles.get(key) ?? { main: 0 };
-      bundles.set(key, segment.track);
-    }
-    const bends = (segment: Segment) => Math.abs(segment.from.at - segment.to.at) > 0.5;
-    const tracks = orderTracks([...bundles.values()].filter((track) => here.some((s) => s.track === track && bends(s))), here);
     const room = (reversed: boolean) => {
-      const widths = within.filter((s) => (s.reversed || s.loop) === reversed && s.edge.label && arrives(s)).map((s) => (down ? LABEL_LEADING : labelWidth(s.edge) + 12));
-      return Math.max(0, ...widths);
+      const widths = within.filter((s) => (s.reversed || s.loop) === reversed && s.edge.label && arrives(s)).map((s) => (down ? LABEL_LEADING + 18 : labelWidth(s.edge) + 24));
+      // An arrowhead needs a level stretch behind it.
+      const heads = within.some((s) => (s.reversed || s.loop) === reversed && arrives(s));
+      return Math.max(heads ? 14 : 0, ...widths);
     };
-    // Loops turn back inside any frame around their lane, so their tracks come first.
-    const returns = orderTracks(loops.map((segment) => segment.track), loops);
-    returns.forEach((track, i) => (track.main = main + room(true) + 18 + i * TRACK));
-    const turned = room(true) + (returns.length ? 18 + (returns.length - 1) * TRACK : 0);
+    // Loops turn back inside any frame around their lane, the shorter ones first.
+    const span = ({ from, to }: Segment) => Math.abs(from.at - to.at);
+    loops.sort((a, b) => span(a) - span(b)).forEach((loop, i) => (loop.track = main + room(true) + 24 + i * TRACK));
+    const turned = room(true) + (loops.length ? 24 + (loops.length - 1) * TRACK : 0);
     const lead = turned + closes(index, turned);
     if (index === lanes.length - 1) {
-      gutters.push({ main, size: lead });
-      main += Math.max(lead, returns.length ? lead + 2 : 0);
+      gutters.push({ main, size: lead, bend: main, level: main });
+      main += loops.length ? lead + 2 : lead;
       return;
     }
     const tail = room(false) + opens(index + 1, room(false));
-    const size = Math.max(down ? 38 : 48, 32 + Math.max(0, tracks.length - 1) * TRACK) + lead + tail;
-    const first = main + lead + (size - lead - tail - Math.max(0, tracks.length - 1) * TRACK) / 2;
-    tracks.forEach((track, i) => (track.main = first + i * TRACK));
-    gutters.push({ main, size });
-    main += size;
+    const steepest = Math.max(0, ...here.map(span));
+    const sweep = down ? Math.min(84, 48 + steepest * 0.12) : Math.min(96, 56 + steepest * 0.16);
+    gutters.push({ main, size: lead + sweep + tail, bend: main + lead, level: main + lead + sweep });
+    main += lead + sweep + tail;
   });
 
   const slots = lanes.flatMap((lane) => lane.slots);
-  const crossStart = Math.min(...slots.map((slot) => slot.center - slot.room / 2 - slot.lead));
-  const crossEnd = Math.max(...slots.map((slot) => slot.center + slot.room / 2 + slot.trail));
+  for (const zone of zones) {
+    const inside = slots.filter(({ lane }) => lane >= zone.first && lane <= zone.last);
+    zone.low = Math.min(...inside.map((slot) => slot.center - slot.room / 2 - slot.lead)) - ZONE_PAD;
+    zone.high = Math.max(...inside.map((slot) => slot.center + slot.room / 2 + slot.trail)) + ZONE_PAD;
+    if (!down) continue;
+    // Lines come in from above, so the zone's label must end before the first of them.
+    const label = widest(wrap(section.zones[zones.indexOf(zone)], TYPE.body, "bold", 1e6), TYPE.body, "bold");
+    const entries = segments.filter((segment) => segment.gutter === zone.first - 1).map(({ to }) => to.at);
+    zone.low = Math.min(zone.low, Math.min(...entries, zone.high) - label - 32);
+  }
+  const frames = down ? zones : [];
+  const crossStart = Math.min(...frames.map(({ low }) => low), ...slots.map((slot) => slot.center - slot.room / 2 - slot.lead));
+  const crossEnd = Math.max(...frames.map(({ high }) => high), ...slots.map((slot) => slot.center + slot.room / 2 + slot.trail));
   return { lanes, segments, links, groups, gutters, zones, main, crossStart, cross: crossEnd - crossStart };
 }
 
-function orderTracks(tracks: Track[], segments: Segment[]): Track[] {
-  const cost = (order: Track[]) => {
-    const rank = new Map(order.map((track, i) => [track, i]));
-    let total = 0;
-    for (const line of segments) {
-      for (const wall of segments) {
-        const wallRank = rank.get(wall.track);
-        if (line.track === wall.track || wallRank === undefined) continue;
-        const low = Math.min(wall.from.at, wall.to.at);
-        const high = Math.max(wall.from.at, wall.to.at);
-        const inFront = wallRank < (rank.get(line.track) ?? Infinity);
-        // A loop is on the near side of its track at both ends.
-        const heights = line.loop ? (inFront ? [line.from.at, line.to.at] : []) : [inFront ? line.from.at : line.to.at];
-        for (const at of heights) {
-          // Running along another line's corner reads as joining it, which is worse than crossing it.
-          if (at > low + 1 && at < high - 1) total += 1;
-          else if (at >= low - 1 && at <= high + 1) total += 3;
-        }
-      }
-    }
-    return total;
-  };
-  let best = tracks;
-  let least = cost(best);
-  for (let improved = tracks.length > 1; improved; ) {
-    improved = false;
-    for (let from = 0; from < tracks.length; from++) {
-      for (let to = 0; to < tracks.length; to++) {
-        const order = best.toSpliced(from, 1).toSpliced(to, 0, best[from]);
-        const next = cost(order);
-        if (next < least) [best, least, improved] = [order, next, true];
-      }
-    }
-  }
-  return best;
+/** The middle value, so that a node with an odd number of neighbours lines up with one of them. */
+function median(values: number[]): number {
+  const sorted = values.toSorted((a, b) => a - b);
+  const half = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
 }
 
 const slotIs = (slot: Slot, node: FlowNode) => slot.node === node;
@@ -424,7 +450,7 @@ const slotIs = (slot: Slot, node: FlowNode) => slot.node === node;
 export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
   const down = options.direction === "down";
   const placed = flow.sections.map((section) => place(section, options));
-  const headed = flow.sections.some((section) => section.zones.length > 0 || section.lanes.some((lane) => lane.title || lane.sub));
+  const headed = flow.sections.some((section) => section.lanes.some((lane) => lane.title || lane.sub));
   const side = down && headed ? SIDE_HEADING + 16 : 0;
   const content = Math.max(...placed.map((p) => (down ? p.cross + side : p.main)));
   const titleWidth = widest(flow.title ? wrap(flow.title, TYPE.title, "bold", content) : [], TYPE.title, "bold");
@@ -432,17 +458,17 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
 
   const shapes: Shape[] = [];
   let y = MARGIN;
-  if (flow.title) y = setLines(shapes, wrap(flow.title, TYPE.title, "bold", width), MARGIN, y, { size: TYPE.title, leading: 30, weight: "bold", tone: "ink" });
-  if (flow.lead) y = setLines(shapes, wrap(flow.lead, TYPE.body, "medium", width), MARGIN, y + 2, { size: TYPE.body, leading: 21, tone: "sub" });
-  if (flow.title || flow.lead) y += 18;
+  if (flow.title) y = setLines(shapes, wrap(flow.title, TYPE.title, "bold", width), MARGIN, y, { size: TYPE.title, leading: 34, weight: "bold", tone: "ink" });
+  if (flow.lead) y = setLines(shapes, wrap(flow.lead, TYPE.body, "medium", width), MARGIN, y + 2, { size: TYPE.body, leading: 22, tone: "sub" });
+  if (flow.title || flow.lead) y += 24;
 
   placed.forEach((section, index) => {
     const { title } = flow.sections[index];
     if (index > 0) {
-      shapes.push({ type: "stroke", key: `rule${index}`, points: [[MARGIN, y], [MARGIN + width, y]], role: "rule", dashed: false });
+      shapes.push({ type: "stroke", key: `rule${index}`, points: [[MARGIN, y], [MARGIN + width, y]], axis: "x", role: "rule", dashed: false });
       y += 22;
     }
-    if (title) y = setLines(shapes, wrap(title, TYPE.section, "bold", width), MARGIN, y, { size: TYPE.section, leading: 24, weight: "bold", tone: "ink" }) + 12;
+    if (title) y = setLines(shapes, wrap(title, TYPE.section, "bold", width), MARGIN, y, { size: TYPE.section, leading: 27, weight: "bold", tone: "ink" }) + 12;
 
     const { lanes, zones } = section;
     if (zones.length > 0 && !down) y += ZONE_LABEL + ZONE_PAD - 8;
@@ -465,16 +491,16 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
       setLines(shapes, lane.sub, down ? MARGIN : at, next, { size: TYPE.body, leading: LABEL_LEADING, tone: "sub" });
     });
 
-    zones.forEach(({ first, last, before, after }, i) => {
+    zones.forEach(({ first, last, before, after, low, high }, i) => {
       const start = mainAt(lanes[first].main, first) - before;
       const end = mainAt(lanes[last].main + lanes[last].size, last) + after;
       const frame = down
-        ? { x: MARGIN - 15, y: start, width: width + 30, height: end - start }
-        : { x: start, y: y - ZONE_LABEL - 12, width: end - start, height: nodesTop - y + section.cross + ZONE_LABEL + 28 };
+        ? { x: side ? MARGIN - 14 : low + crossOrigin, y: start, width: side ? width + 28 : high - low, height: end - start }
+        : { x: start, y: y - ZONE_LABEL - 12, width: end - start, height: nodesTop - y + section.cross + ZONE_LABEL + 32 };
       shapes.push({ type: "frame", key: `zone${index}.${i}`, ...frame });
       const { zones: labels } = flow.sections[index];
       const line = wrap(labels[i], TYPE.body, "bold", 1e6);
-      setLines(shapes, line, down ? MARGIN : start + 12, frame.y + 5, { size: TYPE.body, leading: LABEL_LEADING, weight: "bold", tone: "sub" });
+      setLines(shapes, line, frame.x + 16, frame.y + 9, { size: TYPE.body, leading: LABEL_LEADING, weight: "bold", tone: "sub" });
     });
 
     for (const { lane, label: text, first, last, before, after } of section.groups) {
@@ -482,7 +508,7 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
       const [low, high] = [first.center - first.room / 2 - first.lead, last.center + last.room / 2 + last.trail];
       const [a, b] = [point(start, low), point(end, high)];
       shapes.push({ type: "frame", key: `group${index}.${first.id}`, x: a[0], y: a[1], width: b[0] - a[0], height: b[1] - a[1] });
-      setLines(shapes, wrap(text, TYPE.body, "bold", 1e6), a[0] + 12, a[1] + 4, { size: TYPE.body, leading: LABEL_LEADING, weight: "bold", tone: "sub" });
+      setLines(shapes, text, a[0] + 16, a[1] + 9, { size: TYPE.body, leading: LABEL_LEADING, weight: "bold", tone: "sub" });
     }
 
     const boxOf = ({ size, depth }: Slot) => (down ? { width: size, height: depth } : { width: depth, height: size });
@@ -496,11 +522,10 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
       const main = mainAt(lane.main, first.lane) + lane.size / 2 + offset;
       const edgeOf = (slot: Slot) => slot.size / 2 - inset(slot.node!.form, boxOf(slot), down ? "vertical" : "horizontal", offset);
       const [low, high] = [first.center + edgeOf(first), second.center - edgeOf(second)];
-      const [tail, tip] = onward ? [low, high - 1] : [high, low + 1];
-      const short = onward ? tip - HEAD + 1 : tip + HEAD - 1;
-      const [begin, stop, head] = [point(main, tail), point(main, short), point(main, tip)];
-      shapes.push({ type: "stroke", key: `${edge.from.id}>${edge.to.id}`, points: [begin, stop], role: edge.role, dashed: edge.dashed });
-      shapes.push({ type: "head", at: head, to: down ? (onward ? "right" : "left") : onward ? "down" : "up", role: edge.role });
+      const [tail, tip] = onward ? [low, high - TIP] : [high, low + TIP];
+      const [begin, stop] = [point(main, tail), point(main, tip)];
+      shapes.push({ type: "stroke", key: `${edge.from.id}>${edge.to.id}`, points: [begin, stop], axis: down ? "x" : "y", role: edge.role, dashed: edge.dashed });
+      shapes.push({ type: "head", key: `${edge.from.id}>${edge.to.id}`, at: stop, to: down ? (onward ? "right" : "left") : onward ? "down" : "up", role: edge.role });
       if (!edge.label) continue;
       const line = wrap(edge.label, TYPE.body, "medium", 1e6);
       const size = widest(line, TYPE.body, "medium");
@@ -508,52 +533,53 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
       const middle = point(main, (first.center + first.room / 2 + first.trail + second.center - second.room / 2 - second.lead) / 2);
       const before = offset <= 0;
       const [x, top] = down
-        ? [middle[0] - size / 2, before ? middle[1] - LABEL_LEADING - 4 : middle[1] + 4]
-        : [paired && before ? middle[0] - 9 - size : middle[0] + 9, middle[1] - LABEL_LEADING / 2];
+        ? [middle[0] - size / 2, before ? middle[1] - LABEL_LEADING - 5 : middle[1] + 5]
+        : [paired && before ? middle[0] - 11 - size : middle[0] + 11, middle[1] - LABEL_LEADING / 2];
       setLines(shapes, line, x, top, { size: TYPE.body, leading: LABEL_LEADING, tone: edge.role === "base" ? "sub" : edge.role });
     }
 
     const drawn = new Set<string>();
     for (const segment of section.segments) {
       const { edge, near, far, from, to, reversed, loop } = segment;
-      const start = mainAt(section.gutters[segment.gutter].main, near.lane);
+      const gutter = section.gutters[segment.gutter];
+      const start = mainAt(gutter.main, near.lane);
+      const axis = down ? "y" : "x";
       if (loop) {
-        const track = mainAt(segment.track.main, near.lane);
-        const [begin, tip] = [point(start - sink(near, from.at), from.at), point(start - sink(far, to.at) + 1, to.at)];
-        const stop = point(start - sink(far, to.at) + HEAD, to.at);
-        shapes.push({ type: "stroke", key: `${near.id}>${far.id}`, points: [begin, point(track, from.at), point(track, to.at), stop], role: edge.role, dashed: edge.dashed });
-        shapes.push({ type: "head", at: tip, to: down ? "up" : "left", role: edge.role });
+        const track = mainAt(segment.track, near.lane);
+        const [begin, tip] = [point(start - sink(near, from.at), from.at), point(start - sink(far, to.at) + TIP, to.at)];
+        shapes.push({ type: "stroke", key: `${near.id}>${far.id}`, points: [begin, point(track, from.at), point(track, to.at), tip], axis, role: edge.role, dashed: edge.dashed });
+        shapes.push({ type: "head", key: `${near.id}>${far.id}`, at: tip, to: down ? "up" : "left", role: edge.role });
         if (edge.label) {
           const line = wrap(edge.label, TYPE.body, "medium", 1e6);
           const side = point(start, to.at);
-          const [x, top] = down ? [side[0] + 9, side[1] + 11] : [side[0] + 12, side[1] - LABEL_LEADING - 2];
+          const [x, top] = down ? [side[0] + 11, side[1] + 14] : [side[0] + 18, side[1] - LABEL_LEADING - 3];
           setLines(shapes, line, x, top, { size: TYPE.body, leading: LABEL_LEADING, tone: edge.role === "base" ? "sub" : edge.role });
         }
         continue;
       }
-      const end = mainAt(section.gutters[segment.gutter].main + section.gutters[segment.gutter].size, far.lane);
+      const end = mainAt(gutter.main + gutter.size, far.lane);
       const headAtStart = reversed && !near.via;
       const headAtEnd = !reversed && !far.via;
-      const first = point(start - sink(near, from.at) + (headAtStart ? HEAD : 0), from.at);
+      const first = point(start - sink(near, from.at) + (headAtStart ? TIP : 0), from.at);
       // A passing edge runs on through the lane to the next gutter.
-      const last = point(end + (far.via ? lanes[far.lane].size : 0) - (headAtEnd ? HEAD : 0) + sink(far, to.at), to.at);
-      const track = mainAt(segment.track.main, near.lane);
+      const last = point(end + (far.via ? lanes[far.lane].size : 0) - (headAtEnd ? TIP : 0) + sink(far, to.at), to.at);
       const straight = Math.abs(from.at - to.at) <= 0.5;
-      const points = straight ? [first, last] : [first, point(track, from.at), point(track, to.at), last];
-      shapes.push({ type: "stroke", key: `${near.id}>${far.id}`, points, role: edge.role, dashed: edge.dashed });
+      // Sections spread over a shared width have room to spare, and the curve takes it.
+      const points = straight ? [first, last] : [first, point(mainAt(gutter.bend, near.lane), from.at), point(mainAt(gutter.level, far.lane), to.at), last];
+      shapes.push({ type: "stroke", key: `${near.id}>${far.id}`, points, axis, role: edge.role, dashed: edge.dashed });
       if (!headAtStart && !headAtEnd) continue;
-      const tip = headAtEnd ? point(end - 1 + sink(far, to.at), to.at) : point(start + 1 - sink(near, from.at), from.at);
+      const tip = headAtEnd ? last : first;
       const key = tip.join();
       if (drawn.has(key)) continue;
       drawn.add(key);
-      shapes.push({ type: "head", at: tip, to: headAtEnd ? (down ? "down" : "right") : down ? "up" : "left", role: edge.role });
+      shapes.push({ type: "head", key, at: tip, to: headAtEnd ? (down ? "down" : "right") : down ? "up" : "left", role: edge.role });
       if (!edge.label) continue;
       const line = wrap(edge.label, TYPE.body, "medium", 1e6);
       const size = widest(line, TYPE.body, "medium");
       const side = headAtEnd ? point(end, to.at) : point(start, from.at);
       const [x, top] = down
-        ? [side[0] + 9, headAtEnd ? side[1] - 11 - LABEL_LEADING : side[1] + 11]
-        : [headAtEnd ? side[0] - 12 - size : side[0] + 12, side[1] - LABEL_LEADING - 2];
+        ? [side[0] + 11, headAtEnd ? side[1] - 14 - LABEL_LEADING : side[1] + 14]
+        : [headAtEnd ? side[0] - 18 - size : side[0] + 18, side[1] - LABEL_LEADING - 3];
       setLines(shapes, line, x, top, { size: TYPE.body, leading: LABEL_LEADING, tone: edge.role === "base" ? "sub" : edge.role });
     }
 
@@ -564,7 +590,7 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
         drawBox(shapes, slot.node, slot.words, { x, y: top, ...boxOf(slot) });
       }
     });
-    y = (down ? y + section.main : nodesTop + section.cross) + 28;
+    y = (down ? y + section.main : nodesTop + section.cross) + 32;
   });
 
   if (flow.legend.length > 0) {
@@ -576,12 +602,12 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
         x = MARGIN;
         y += 22;
       }
-      shapes.push({ type: "stroke", key: `legend${i}`, points: [[x, y], [x + 24, y]], role, dashed });
+      shapes.push({ type: "stroke", key: `legend${i}`, points: [[x, y], [x + 24, y]], axis: "x", role, dashed });
       const bottom = setLines(shapes, lines, x + 32, y - LABEL_LEADING / 2, { size: TYPE.body, leading: LABEL_LEADING, tone: "sub" });
       y = bottom - LABEL_LEADING / 2;
       x += size + 22;
     }
-    y += 28;
+    y += 32;
   }
-  return { width: width + MARGIN * 2, height: Math.ceil(y - 28 + MARGIN), shapes };
+  return { width: width + MARGIN * 2, height: Math.ceil(y - 32 + MARGIN), shapes };
 }

@@ -28,10 +28,7 @@ node dist/cli.js diagram.renmen
 This writes `diagram.svg` and `diagram.png` next to the input. `--help` lists the options. The ones that matter most:
 
 - `--fit <px>`: the width of the column the diagram will be shown in (default 768). renmen lays the diagram out rightward and downward and keeps the shortest one whose text stays near full size at that width. It warns when the smallest text would drop below 11px.
-- `--style sketch|rough|clean`: hand-drawn lines (the default), looser ones, or plain ones.
-- `--font klee|shantell|yomogi`: Klee One throughout (the default), Shantell Sans for Latin, or that with Yomogi for Japanese.
-
-A file can set these for itself: `set style rough`, `set font shantell`.
+- `--style sketch|rough`: a steady hand (the default) or a looser one, in lines and letters. A file can set it for itself with `set style rough`.
 
 ## Write a diagram
 

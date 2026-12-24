@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { renderPng, renderSvg, STYLES, TYPEFACES } from "../src/index.ts";
+import { renderPng, renderSvg } from "../src/index.ts";
 
 const source = readFileSync(new URL("../examples/notify.renmen", import.meta.url), "utf8");
 const dir = mkdtempSync(join(tmpdir(), "renmen-"));
@@ -22,7 +22,7 @@ test("the SVG is the same every time, follows the viewer's mode, and loads nothi
 
 test("two SVGs share no class or font names, so both can be inlined", async () => {
   const names = (svg: string) => new Set(svg.match(/rm[0-9a-f]{8}/g));
-  const [a, b] = [names((await renderSvg(source)).svg), names((await renderSvg(source, { style: "clean" })).svg)];
+  const [a, b] = [names((await renderSvg(source)).svg), names((await renderSvg(source, { style: "rough" })).svg)];
   assert.equal(a.size, 1);
   assert.ok(a.isDisjointFrom(b));
 });
@@ -32,12 +32,13 @@ test("embeds no face for spaces alone", async () => {
   assert.equal(svg.match(/@font-face/g)?.length, 2);
 });
 
-test("a file sets its own look, and an option wins over it", async () => {
-  const plainFile = await renderSvg("lane\n a API 表");
-  const set = await renderSvg("set font shantell\nset style clean\nlane\n a API 表");
-  assert.equal(set.svg, (await renderSvg("lane\n a API 表", { font: "shantell", style: "clean" })).svg);
-  assert.equal((await renderSvg("set font shantell\nset style clean\nlane\n a API 表", { font: "klee", style: "sketch" })).svg, plainFile.svg);
-  for (const font of TYPEFACES) for (const style of STYLES) await renderPng(source, { font, style, scale: 0.5 });
+test("a file sets its own style, and an option wins over it", async () => {
+  const [bare, set] = ["lane\n a API 表", "set style rough\nlane\n a API 表"];
+  const [sketch, rough] = [(await renderSvg(bare)).svg, (await renderSvg(set)).svg];
+  assert.notEqual(sketch, rough);
+  assert.equal(rough, (await renderSvg(bare, { style: "rough" })).svg);
+  assert.equal(sketch, (await renderSvg(set, { style: "sketch" })).svg);
+  await renderPng(source, { style: "rough", scale: 0.5 });
 });
 
 test("escapes markup in labels", async () => {
@@ -69,7 +70,7 @@ test("the CLI stops on a mistake, names the line, and writes nothing", () => {
   assert.equal(run.status, 1);
   assert.match(run.stderr, /bad\.renmen: line 3: no node b/);
   assert.ok(!existsSync(join(dir, "bad.svg")));
-  assert.match(cli(file, "--style", "neon").stderr, /--style must be sketch or rough or clean/);
+  assert.match(cli(file, "--style", "neon").stderr, /--style must be sketch or rough/);
 });
 
 test("--check lays out without writing", () => {

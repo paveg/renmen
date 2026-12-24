@@ -36,7 +36,7 @@ test("does not break inside a code span or a word", () => {
 
 test("sets code spans in the code face and leaves an unpaired backtick alone", () => {
   assert.deepEqual(wrap("表 `a.b` の", 13, "medium", 500), [[{ text: "表 ", script: "klee" }, { text: "a.b", script: "code" }, { text: " の", script: "klee" }]]);
-  assert.deepEqual(setIn("shantell", () => wrap("表 API", 13, "medium", 500)), [[{ text: "表 ", script: "klee" }, { text: "API", script: "latin" }]]);
+  assert.deepEqual(setIn("rough", () => wrap("表 API", 13, "medium", 500)), [[{ text: "表 ", script: "yomogi" }, { text: "API", script: "latin" }]]);
   assert.deepEqual(read(wrap("a`b", 13, "medium", 500)), ["a`b"]);
 });
 

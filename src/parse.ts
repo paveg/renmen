@@ -1,4 +1,4 @@
-import { KEY_PLACES, ROLES, STYLES, TYPEFACES, type KeyPlace, type Role, type Style, type Typeface } from "./theme.ts";
+import { KEY_PLACES, ROLES, STYLES, type KeyPlace, type Role, type Style } from "./theme.ts";
 
 export const FORMS = ["decision", "store", "person", "pill"] as const;
 export type Form = (typeof FORMS)[number] | "box";
@@ -58,10 +58,9 @@ export interface Message {
 /** What a file can set about its own look. */
 export interface Settings {
   style?: Style;
-  font?: Typeface;
   legend?: KeyPlace;
 }
-const SETTINGS = { style: STYLES, font: TYPEFACES, legend: KEY_PLACES };
+const SETTINGS = { style: STYLES, legend: KEY_PLACES };
 interface Head {
   title: string;
   lead: string;

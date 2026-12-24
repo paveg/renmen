@@ -5,11 +5,11 @@ import { toPng } from "./png.ts";
 import type { Scene } from "./scene.ts";
 import { charsByFace, toSvg } from "./svg.ts";
 import { plain, setIn } from "./text.ts";
-import { TYPE, type KeyPlace, type Mode, type Style, type Typeface } from "./theme.ts";
+import { TYPE, type KeyPlace, type Mode, type Style } from "./theme.ts";
 
 export { parse, ParseError, type Diagram } from "./parse.ts";
-export { KEY_PLACES, STYLES, TYPEFACES } from "./theme.ts";
-export type { Direction, KeyPlace, Mode, Scene, Style, Typeface };
+export { KEY_PLACES, STYLES } from "./theme.ts";
+export type { Direction, KeyPlace, Mode, Scene, Style };
 
 /** Below this, in px, the smallest text is reported as too small to read. */
 export const READABLE = 11;
@@ -20,8 +20,8 @@ export interface LayoutOptions {
   /** Width in px of the column the diagram will be shown in. */
   fit?: number;
   direction?: Direction | "auto";
-  /** These two, and `style`, default to what the file sets. */
-  font?: Typeface | undefined;
+  /** These two default to what the file sets. */
+  style?: Style | undefined;
   legend?: KeyPlace | undefined;
 }
 export interface Composition {
@@ -33,7 +33,7 @@ export interface Composition {
 
 /** Lay the diagram out several ways and keep the shortest that is shown near full size at `fit`, or else the one with the largest text. */
 export function compose(diagram: Diagram, options: LayoutOptions = {}): Composition {
-  return setIn(options.font ?? diagram.settings.font ?? "klee", () => composed(diagram, options));
+  return setIn(options.style ?? diagram.settings.style ?? "sketch", () => composed(diagram, options));
 }
 
 function composed(diagram: Diagram, { fit = 768, direction = "auto", legend = diagram.settings.legend ?? "auto" }: LayoutOptions): Composition {
@@ -56,7 +56,6 @@ function composed(diagram: Diagram, { fit = 768, direction = "auto", legend = di
 }
 
 export interface RenderOptions extends LayoutOptions {
-  style?: Style | undefined;
   mode?: Mode | "auto";
   background?: boolean;
 }

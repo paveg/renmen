@@ -28,7 +28,6 @@ function draw(shape: Shape, style: Style): string {
     case "box": {
       const { fill, line } = box(shape, shape.key, style, shape.dashed);
       const dash = shape.dashed ? " dash" : "";
-      if (fill === line) return `<path d="${fill}" class="f-${shape.role} s-${shape.role} b${dash}"/>`;
       return `<path d="${fill}" class="f-${shape.role}"/><path d="${line}" class="s-${shape.role} l b${dash}"/>`;
     }
     case "panel":
@@ -42,7 +41,7 @@ function draw(shape: Shape, style: Style): string {
       return `<path d="${trace(shape.points, shape.axis, shape.key, style, shape.dashed)}" class="${role} l${shape.dashed ? " dash" : ""}"/>`;
     }
     case "head":
-      return `<path d="${head(shape.at, shape.to, shape.key, style)}" class="s-${shape.role} l"/>`;
+      return `<path d="${head(shape.at, shape.to, shape.key)}" class="s-${shape.role} l"/>`;
   }
 }
 

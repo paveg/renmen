@@ -10,12 +10,9 @@ export const ROLES = {
 } as const;
 export type Role = keyof typeof ROLES;
 export type Mode = "light" | "dark";
-/** How lines are drawn: by a steady hand, a loose one, or a ruler. */
-export const STYLES = ["sketch", "rough", "clean"] as const;
+/** The hand it is drawn in: a steady one with Klee One, or a loose one with Yomogi and, for Latin, Shantell Sans. */
+export const STYLES = ["sketch", "rough"] as const;
 export type Style = (typeof STYLES)[number];
-/** Klee One throughout, or Shantell Sans for Latin beside Klee One or Yomogi for Japanese. */
-export const TYPEFACES = ["klee", "shantell", "yomogi"] as const;
-export type Typeface = (typeof TYPEFACES)[number];
 /** Inside a loop when one has room for it, or always below the drawing. */
 export const KEY_PLACES = ["auto", "below"] as const;
 export type KeyPlace = (typeof KEY_PLACES)[number];

@@ -1,6 +1,6 @@
 import { loadDefaultJapaneseParser } from "budoux";
 import { fontOf, type Face } from "./font.ts";
-import type { Typeface } from "./theme.ts";
+import type { Style } from "./theme.ts";
 
 /** A piece of text set in one script's face. */
 export interface Run {
@@ -15,23 +15,24 @@ interface Char {
   code: boolean;
 }
 
-let typeface: Typeface = "klee";
-/** Run a layout with its text set in the given typeface. The layout must not be async. */
-export function setIn<T>(face: Typeface, layout: () => T): T {
-  const before = typeface;
-  typeface = face;
+let style: Style = "sketch";
+/** Run a layout with its text set in the faces of a style. The layout must not be async. */
+export function setIn<T>(wanted: Style, layout: () => T): T {
+  const before = style;
+  style = wanted;
   try {
     return layout();
   } finally {
-    typeface = before;
+    style = before;
   }
 }
 function scriptOf({ text, code }: Char): Run["script"] {
   const has = (face: Face) => fontOf(face).advance(text) !== null;
   // The code face has Latin only; anything else in a code span is set like the text around it.
   if (code && has("code")) return "code";
-  if (typeface !== "klee" && has("latin")) return "latin";
-  return typeface === "yomogi" && has("yomogi") ? "yomogi" : "klee";
+  if (style === "sketch") return "klee";
+  // Yomogi lacks some kanji.
+  return has("latin") ? "latin" : has("yomogi") ? "yomogi" : "klee";
 }
 
 const budoux = loadDefaultJapaneseParser();

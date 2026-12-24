@@ -76,12 +76,12 @@ export function toSvg(scene: Scene, options: SvgOptions): string {
   const scoped = (css: string) => css.replace(/(^|\})(?=\.)/g, `$1.${id} `);
 
   let fonts = "";
-  const family = (face: Face) => id + { latin: "", latinBold: "", klee: "k", yomogi: "y", code: "c" }[face];
+  const family = (face: Face) => id + { latin: "", latinBold: "", kiwi: "k", yomogi: "y", code: "c" }[face];
   const own = (face: Face) => (options.embedFonts ? `${family(face)},` : "");
   if (options.embedFonts) {
     const faces = [...charsByFace(scene)].map(([face, chars]) => {
       const data = fontOf(face).woff2(chars);
-      return `@font-face{font-family:${family(face)};font-weight:${{ latin: 500, latinBold: 700, klee: 600, yomogi: 400, code: 500 }[face]};src:url(data:font/woff2;base64,${data.toString("base64")})}`;
+      return `@font-face{font-family:${family(face)};font-weight:${{ latin: 500, latinBold: 700, kiwi: 400, yomogi: 400, code: 500 }[face]};src:url(data:font/woff2;base64,${data.toString("base64")})}`;
     });
     fonts = faces.join("");
   }
@@ -89,7 +89,7 @@ export function toSvg(scene: Scene, options: SvgOptions): string {
   const css =
     fonts +
     `.${id} text{font-family:${own("latin")}"Shantell Sans",sans-serif;font-weight:500;stroke-width:0;stroke-linejoin:round}` +
-    scoped(`.bold{font-weight:700}.klee{font-family:${own("klee")}"Klee One","Klee One SemiBold","Hiragino Maru Gothic ProN",sans-serif;font-weight:600;stroke-width:.014em}.klee.bold{stroke-width:.055em}.yomogi{font-family:${own("yomogi")}Yomogi,"Hiragino Maru Gothic ProN",sans-serif;font-weight:400;stroke-width:.03em}.yomogi.bold{stroke-width:.075em}.code{font-family:${own("code")}"M PLUS 1 Code",monospace;font-weight:500}.l{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.b{stroke-width:1.3}.s-main{stroke-width:2.1}.rule{stroke-width:1.2}.dash{stroke-dasharray:7 6}.frame{stroke-width:1}`) +
+    scoped(`.bold{font-weight:700}.kiwi{font-family:${own("kiwi")}"Kiwi Maru","Hiragino Maru Gothic ProN",sans-serif;font-weight:400;stroke-width:.01em}.kiwi.bold{stroke-width:.032em}.yomogi{font-family:${own("yomogi")}Yomogi,"Hiragino Maru Gothic ProN",sans-serif;font-weight:400;stroke-width:.03em}.yomogi.bold{stroke-width:.055em}.code{font-family:${own("code")}"M PLUS 1 Code",monospace;font-weight:500}.code.bold{stroke-width:.04em}.l{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.b{stroke-width:1.3}.s-main{stroke-width:2.1}.rule{stroke-width:1.2}.dash{stroke-dasharray:7 6}.frame{stroke-width:1}`) +
     (options.mode === "auto" ? `${themed("light")}@media(prefers-color-scheme:dark){${themed("dark")}}` : themed(options.mode));
   const page = options.background ? `<rect width="${width}" height="${height}" class="page"/>` : "";
   return (

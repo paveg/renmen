@@ -4,7 +4,7 @@ import type { Face, Style } from "./theme.ts";
 /** A piece of text set in one script's face. */
 export interface Run {
   text: string;
-  script: "latin" | "klee" | "yomogi" | "code";
+  script: "latin" | "kiwi" | "yomogi" | "code";
 }
 export type Line = Run[];
 export type Weight = "medium" | "bold";
@@ -32,8 +32,8 @@ function scriptOf({ text, code }: Char): Run["script"] {
   // The code face has Latin only; anything else in a code span is set like the text around it.
   if (code && has("code")) return "code";
   // No face has every character, so the others stand in.
-  const order = style === "sketch" ? (["klee", "latin", "yomogi"] as const) : (["latin", "yomogi", "klee"] as const);
-  return order.find(has) ?? "klee";
+  const order = style === "sketch" ? (["latin", "kiwi", "yomogi"] as const) : (["latin", "yomogi", "kiwi"] as const);
+  return order.find(has) ?? "kiwi";
 }
 
 // The package's entry also loads an HTML parser, which takes longer than drawing a diagram, so take the two files needed. Its version is pinned for this.
@@ -65,13 +65,18 @@ function toChars(source: string): Char[] {
 
 function toRuns(chars: Char[]): Line {
   const runs: Line = [];
-  for (const char of chars) {
+  const japanese = (script?: Run["script"]) => script === "kiwi" || script === "yomogi";
+  chars.forEach((char, i) => {
     const last = runs.at(-1);
-    const script = scriptOf(char);
-    const joins = char.text === " " && !char.code && (last?.script === "klee" || last?.script === "yomogi");
-    if (last && (last.script === script || joins)) last.text += char.text;
+    let script = scriptOf(char);
+    if (char.text === " " && !char.code) {
+      // A space beside Japanese is as wide before Latin as after it.
+      const next = chars[i + 1] && scriptOf(chars[i + 1]);
+      script = [last?.script, next].find(japanese) ?? script;
+    }
+    if (last?.script === script) last.text += char.text;
     else runs.push({ text: char.text, script });
-  }
+  });
   return runs;
 }
 
@@ -84,7 +89,7 @@ function trim(chars: Char[]): Char[] {
 }
 
 /** Whether some bundled font can draw a character. */
-export const drawable = (char: string): boolean => (["klee", "latin", "yomogi"] as const).some((face) => fontOf(face).advance(char) !== null);
+export const drawable = (char: string): boolean => (["kiwi", "latin", "yomogi"] as const).some((face) => fontOf(face).advance(char) !== null);
 
 /** A character that no bundled font can draw. */
 export class MissingGlyph extends Error {

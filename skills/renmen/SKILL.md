@@ -22,10 +22,27 @@ The plugin puts `renmen` on the PATH of the Bash tool. If it is not there, write
 ## What makes it good
 
 - One claim per diagram. About 12 nodes is plenty; past that, draw an overview and a detail.
-- A label is a name of a few words. Put the evidence after `|`: a payload, a limit, an endpoint.
+- A label is a name, not a sentence. Put the evidence after `|`: a payload, a limit, an endpoint.
 - Roles carry meaning. Leave most nodes unmarked, and give `@main` only to the path the title is about.
 - Label an edge only when the arrow alone does not say what passes along it.
 - Use one language throughout, the page's own. Identifiers stay as they are, in backticks.
+
+## How long the words may be
+
+Up to these lengths, text stays on one or two lines and at a readable size in a column of 768 px. Count characters; for a narrower column, cut in proportion.
+
+| Text | Japanese | English |
+|---|---|---|
+| `title` | 26 | 50 |
+| `lead` | 42 | 84 |
+| `lane` heading | 6 | 11 |
+| node label | 8 | 15 |
+| explanation after `\|` | 12 | 24 |
+| `edge` label | 8 | 16 |
+| `msg` text, up to 4 actors | 12 | 24 |
+| `msg` text, 5 actors | 8 | 16 |
+
+A flow of 4 lanes or more holds 3 nodes in a lane at these lengths, and 4 when labels keep to 6 Japanese characters and explanations to 8. Shorten by dropping what the reader already knows: 「注文を受け付ける処理」 is 「注文受付」. What still does not fit belongs in the prose around the diagram.
 
 ## When it looks wrong
 

@@ -4,7 +4,7 @@ import { brotliDecompressSync } from "node:zlib";
 import { Font, fontOf } from "../src/font.ts";
 
 test("a cut-down font keeps the widths of its characters and holds no others", () => {
-  for (const [face, chars] of [["klee", "図をガ髙é A-1"], ["yomogi", "図をガ"], ["latin", "Aé-1"], ["code", "a.b"]] as const) {
+  for (const [face, chars] of [["kiwi", "図をガ髙é A-1"], ["yomogi", "図をガ"], ["latin", "Aé-1"], ["code", "a.b"]] as const) {
     const cut = new Font(fontOf(face).ttf(chars));
     for (const char of chars) assert.equal(cut.advance(char), fontOf(face).advance(char), `${face} ${char}`);
     assert.equal(cut.advance("Z"), null);
@@ -13,7 +13,7 @@ test("a cut-down font keeps the widths of its characters and holds no others", (
 });
 
 test("a WOFF2 file states its own length and holds tables that decompress", () => {
-  const file = fontOf("klee").woff2("図を描く");
+  const file = fontOf("kiwi").woff2("図を描く");
   assert.equal(file.toString("latin1", 0, 4), "wOF2");
   assert.equal(file.readUInt32BE(8), file.length);
   const size = file.readUInt32BE(20);

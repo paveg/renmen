@@ -9,14 +9,27 @@ interface Rect { left: number; right: number; top: number; bottom: number; what:
 const hits = (a: Rect, b: Rect) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 const holds = (a: Rect, b: Rect) => a.left <= b.left + 0.5 && b.right <= a.right + 0.5 && a.top <= b.top + 0.5 && b.bottom <= a.bottom + 0.5;
 
-const boxes = (scene: Scene): Rect[] =>
-  scene.shapes.filter((s) => s.type === "box").map((s) => ({ left: s.x, right: s.x + s.width, top: s.y, bottom: s.y + s.height, what: s.key }));
+const boxes = (scene: Scene): (Rect & { form: string })[] =>
+  scene.shapes.filter((s) => s.type === "box").map((s) => ({ left: s.x, right: s.x + s.width, top: s.y, bottom: s.y + s.height, what: s.key, form: s.form }));
 const words = (scene: Scene): Rect[] =>
   scene.shapes.filter((s) => s.type === "text").map((s) => {
     const width = widthOf(s.line, s.size, s.weight);
     const left = s.centered ? s.x - width / 2 : s.x;
     return { left, right: left + width, top: s.y - s.size * 0.8, bottom: s.y + s.size * 0.15, what: s.line.map((run) => run.text).join("") };
   });
+/** Whether a point is inside the outline of a box, by more than `slack` px. */
+function within(node: Rect & { form?: string }, x: number, y: number, slack: number): boolean {
+  const [hw, hh] = [(node.right - node.left) / 2, (node.bottom - node.top) / 2];
+  const [dx, dy] = [Math.abs(x - (node.left + hw)), Math.abs(y - (node.top + hh))];
+  if (dx > hw - slack || dy > hh - slack) return false;
+  if (node.form === "decision") return dx / hw + dy / hh < 1 - slack / Math.min(hw, hh);
+  if (node.form === "pill") {
+    const r = Math.min(hw, hh);
+    return Math.hypot(Math.max(0, dx - (hw - r)), Math.max(0, dy - (hh - r))) < r - slack;
+  }
+  if (node.form === "store") return dy < hh - 7 + 7 * Math.sqrt(1 - (dx / hw) ** 2) - slack;
+  return true;
+}
 const frames = (scene: Scene): Rect[] =>
   scene.shapes.filter((s) => s.type === "frame").map((s) => ({ left: s.x, right: s.x + s.width, top: s.y, bottom: s.y + s.height, what: s.key }));
 const edges = ({ left, right, top, bottom, what }: Rect): Rect[] => [
@@ -43,30 +56,53 @@ function checkCommon(scene: Scene, name: string) {
   nodes.forEach((a, i) => nodes.slice(i + 1).forEach((b) => assert.ok(!hits(a, b), `${name}: ${a.what} overlaps ${b.what}`)));
   texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => assert.ok(!hits(a, b), `${name}: "${a.what}" overlaps "${b.what}"`)));
   for (const node of nodes) for (const text of texts) assert.ok(!hits(node, text) || holds(node, text), `${name}: "${text.what}" sticks out of ${node.what}`);
+  for (const node of nodes) for (const text of texts.filter((t) => hits(node, t))) {
+    for (const [x, y] of [[text.left, text.top], [text.right, text.top], [text.left, text.bottom], [text.right, text.bottom]]) {
+      assert.ok(within(node, x, y, 0), `${name}: "${text.what}" crosses the outline of ${node.what}`);
+    }
+  }
+}
+
+/** Run a check over many seeds and report every seed that fails, so one run shows the whole picture. */
+function eachSeed(count: number, check: (seed: number) => void) {
+  const problems: string[] = [];
+  for (let seed = 1; seed <= count; seed++) {
+    try {
+      check(seed);
+    } catch (error) {
+      problems.push((error as Error).message.split("\n")[0]);
+    }
+  }
+  assert.equal(problems.length, 0, `${problems.length} of ${count}:\n${problems.slice(0, 12).join("\n")}`);
 }
 
 for (const direction of ["right", "down"] as const) {
   test(`flow ${direction}: nothing overlaps, and lines keep off boxes they do not join`, () => {
-    for (let seed = 1; seed <= 400; seed++) {
+    eachSeed(400, (seed) => {
       const { scene } = compose(parse(randomFlow(seed)), { direction });
       const name = `seed ${seed}`;
       checkCommon(scene, name);
-      for (const line of lines(scene, false)) for (const node of boxes(scene)) {
-        // A line's end reaches the edge of its own box, never past it.
-        const inside = { ...node, left: node.left + 1.5, right: node.right - 1.5, top: node.top + 1.5, bottom: node.bottom - 1.5 };
-        assert.ok(!hits(inside, line), `${name}: line ${line.what} runs through ${node.what}`);
+      for (const line of lines(scene, false)) {
+        for (const node of boxes(scene)) {
+          // A line's end reaches the outline of its own box, never past it.
+          for (let step = 0; step <= 60; step++) {
+            const x = line.left + 0.6 + ((line.right - line.left - 1.2) * step) / 60;
+            const y = line.top + 0.6 + ((line.bottom - line.top - 1.2) * step) / 60;
+            assert.ok(!within(node, x, y, 1.5), `${name}: line ${line.what} runs into ${node.what}`);
+          }
+        }
+        for (const text of words(scene)) assert.ok(!hits(line, text), `${name}: line ${line.what} runs through "${text.what}"`);
       }
-      for (const line of lines(scene, false)) for (const text of words(scene)) assert.ok(!hits(line, text), `${name}: line ${line.what} runs through "${text.what}"`);
-    }
+    });
   });
 }
 
 test("sequence: nothing overlaps, and lifelines stop at words", () => {
-  for (let seed = 1; seed <= 400; seed++) {
+  eachSeed(400, (seed) => {
     const { scene } = compose(parse(randomSequence(seed)));
     checkCommon(scene, `seed ${seed}`);
     for (const line of lines(scene, true)) for (const text of words(scene)) assert.ok(!hits(line, text), `seed ${seed}: lifeline ${line.what} crosses "${text.what}"`);
-  }
+  });
 });
 
 test("a zone frames its own lanes and no others", () => {
@@ -87,10 +123,10 @@ test("nodes keep the order they are written in", () => {
 test("settle keeps order and gaps, and leaves slots that already fit", () => {
   for (let seed = 1; seed <= 200; seed++) {
     const { int } = random(seed);
-    const slots = Array.from({ length: int(1, 8) }, () => ({ room: int(10, 80), via: "" }));
-    const got = settle(slots, slots.map(() => int(-200, 200)));
-    for (let i = 1; i < got.length; i++) assert.ok(got[i] - got[i - 1] >= (slots[i].room + slots[i - 1].room) / 2 + 18 - 1e-6);
-    settle(slots, got).forEach((value, i) => assert.ok(Math.abs(value - got[i]) < 1e-6));
+    const apart = Array.from({ length: int(0, 7) }, () => int(10, 80));
+    const got = settle(apart, [0, ...apart].map(() => int(-200, 200)));
+    apart.forEach((distance, i) => assert.ok(got[i + 1] - got[i] >= distance - 1e-6));
+    settle(apart, got).forEach((value, i) => assert.ok(Math.abs(value - got[i]) < 1e-6));
   }
 });
 

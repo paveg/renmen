@@ -1,3 +1,4 @@
+import type { Form } from "./parse.ts";
 import type { Role } from "./theme.ts";
 import { widthOf, type Line, type Weight } from "./text.ts";
 
@@ -6,7 +7,7 @@ export type Tone = Role | "ink" | "sub";
 export type Point = readonly [x: number, y: number];
 export type Shape =
   | { type: "text"; line: Line; x: number; y: number; size: number; weight: Weight; tone: Tone; centered: boolean }
-  | { type: "box"; key: string; x: number; y: number; width: number; height: number; role: Role; dashed: boolean }
+  | { type: "box"; form: Form; key: string; x: number; y: number; width: number; height: number; role: Role; dashed: boolean }
   | { type: "panel"; x: number; y: number; width: number; height: number }
   | { type: "frame"; key: string; x: number; y: number; width: number; height: number }
   | { type: "stroke"; key: string; points: Point[]; role: Role | "rule"; dashed: boolean }

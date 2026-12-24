@@ -1,3 +1,5 @@
+import { CAP, FIGURE } from "./form.ts";
+import type { Form } from "./parse.ts";
 import type { Point } from "./scene.ts";
 import type { Style } from "./theme.ts";
 
@@ -55,15 +57,9 @@ export function polyline(points: Point[], key: string, style: Style): string {
   return path;
 }
 
-function outline(x: number, y: number, width: number, height: number, draw: Draw): string {
-  const [right, bottom, r] = [x + width, y + height, RADIUS];
-  const corners: [Point, Point, Point][] = [
-    [[right - r, y], [right, y], [right, y + r]],
-    [[right, bottom - r], [right, bottom], [right - r, bottom]],
-    [[x + r, bottom], [x, bottom], [x, bottom - r]],
-    [[x, y + r], [x, y], [x + r, y]],
-  ];
-  let from: Point = [x + r, y];
+/** Straight sides joined by curves, each corner given as where it starts, its control point, and where it ends. */
+function rounded(corners: [Point, Point, Point][], draw: Draw): string {
+  let from = corners.at(-1)![2];
   let path = `M${at(from)}`;
   for (const [enter, corner, leave] of corners) {
     path += `${draw(from, enter)}Q${at(corner)} ${at(leave)}`;
@@ -72,10 +68,67 @@ function outline(x: number, y: number, width: number, height: number, draw: Draw
   return path;
 }
 
-/** The fill and the line of a rounded box. A solid hand-drawn box is gone over twice. */
-export function box(x: number, y: number, width: number, height: number, key: string, style: Style, dashed: boolean): { fill: string; line: string } {
-  const fill = `${outline(x, y, width, height, straight)}Z`;
-  if (style === "clean") return { fill, line: fill };
-  const once = outline(x, y, width, height, byHand(key, 0.4));
-  return { fill, line: dashed ? once : once + outline(x, y, width, height, byHand(`${key} again`, 0.8)) };
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  form: Form;
+}
+
+function outline({ x, y, width, height, form }: Box, draw: Draw): string {
+  const [right, bottom] = [x + width, y + height];
+  if (form === "store") {
+    // Two half ellipses as cubic curves (4/3 of the height reaches the crown).
+    const curve = (4 / 3) * CAP;
+    const cap = (from: Point, to: Point, by: number) => `C${at([from[0], from[1] + by])} ${at([to[0], to[1] + by])} ${at(to)}`;
+    const [topLeft, topRight, bottomLeft, bottomRight]: Point[] = [[x, y + CAP], [right, y + CAP], [x, bottom - CAP], [right, bottom - CAP]];
+    return `M${at(topLeft)}${cap(topLeft, topRight, -curve)}${draw(topRight, bottomRight)}${cap(bottomRight, bottomLeft, curve)}${draw(bottomLeft, topLeft)}`;
+  }
+  if (form === "decision") {
+    const [cx, cy] = [x + width / 2, y + height / 2];
+    const tips: Point[] = [[cx, y], [right, cy], [cx, bottom], [x, cy]];
+    const near = 0.05;
+    const between = (a: Point, b: Point): Point => [a[0] + (b[0] - a[0]) * near, a[1] + (b[1] - a[1]) * near];
+    return rounded(tips.map((tip, i) => [between(tip, tips[(i + 3) % 4]), tip, between(tip, tips[(i + 1) % 4])]), draw);
+  }
+  if (form === "pill") {
+    const r = Math.min(width, height) / 2;
+    const arc = (to: Point) => `A${round(r)} ${round(r)} 0 0 1 ${at(to)}`;
+    if (width >= height) return `M${at([x + r, y])}${draw([x + r, y], [right - r, y])}${arc([right - r, bottom])}${draw([right - r, bottom], [x + r, bottom])}${arc([x + r, y])}`;
+    return `M${at([right, y + r])}${draw([right, y + r], [right, bottom - r])}${arc([x, bottom - r])}${draw([x, bottom - r], [x, y + r])}${arc([right, y + r])}`;
+  }
+  const r = RADIUS;
+  return rounded(
+    [
+      [[right - r, y], [right, y], [right, y + r]],
+      [[right, bottom - r], [right, bottom], [right - r, bottom]],
+      [[x + r, bottom], [x, bottom], [x, bottom - r]],
+      [[x, y + r], [x, y], [x + r, y]],
+    ],
+    draw,
+  );
+}
+
+/** Lines drawn on top of the outline: the lid of a store, and a person's head and shoulders. */
+function details({ x, y, width, form }: Box): string {
+  if (form === "store") {
+    const curve = y + CAP + (4 / 3) * CAP;
+    return `M${at([x, y + CAP])}C${at([x, curve])} ${at([x + width, curve])} ${at([x + width, y + CAP])}`;
+  }
+  if (form === "person") {
+    const [cx, top] = [x + width / 2, y + 10];
+    const r = 5;
+    return `M${at([cx - r, top + r])}a${r} ${r} 0 1 1 ${r * 2} 0a${r} ${r} 0 1 1 ${-r * 2} 0M${at([cx - 10, y + FIGURE + 4])}c0 -11 20 -11 20 0`;
+  }
+  return "";
+}
+
+/** The fill and the line of a box. A solid hand-drawn one is gone over twice. */
+export function box(shape: Box, key: string, style: Style, dashed: boolean): { fill: string; line: string } {
+  const fill = `${outline(shape, straight)}Z`;
+  const extra = details(shape);
+  if (style === "clean") return { fill, line: fill + extra };
+  const once = outline(shape, byHand(key, 0.4)) + extra;
+  return { fill, line: dashed ? once : once + outline(shape, byHand(`${key} again`, 0.8)) };
 }

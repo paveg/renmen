@@ -1,15 +1,21 @@
 import { ROLES, type Role } from "./theme.ts";
 
+export const FORMS = ["decision", "store", "person", "pill"] as const;
+export type Form = (typeof FORMS)[number] | "box";
+
 export interface Item {
   id: string;
   title: string;
   sub: string;
   role: Role;
   dashed: boolean;
+  form: Form;
 }
 export interface FlowNode extends Item {
   section: number;
   lane: number;
+  /** Index into the lane's groups, or -1. */
+  group: number;
 }
 export interface Lane {
   title: string;
@@ -17,6 +23,8 @@ export interface Lane {
   panel: boolean;
   /** Index into the section's zones, or -1. */
   zone: number;
+  /** Labels of the boundaries drawn around runs of its nodes. */
+  groups: string[];
   nodes: FlowNode[];
 }
 export interface Edge {
@@ -69,16 +77,18 @@ export class ParseError extends Error {
   }
 }
 
-/** Take the trailing `~` (dashed) and `@role` marks off a line. */
-function marks(text: string): { rest: string; role: string | null; dashed: boolean } {
+/** Take the trailing `~` (dashed), `@role` and `[form]` marks off a line. */
+function marks(text: string): { rest: string; role: string | null; dashed: boolean; form: string | null } {
   let rest = text;
   let role: string | null = null;
   let dashed = false;
+  let form: string | null = null;
   for (;;) {
-    const match = /^(.*?)(?:^|\s+)(~|@[\w-]+)$/s.exec(rest);
-    if (!match) return { rest, role, dashed };
+    const match = /^(.*?)(?:^|\s+)(~|@[\w-]+|\[[a-z]+\])$/s.exec(rest);
+    if (!match) return { rest, role, dashed, form };
     rest = match[1];
     if (match[2] === "~") dashed = true;
+    else if (match[2].startsWith("[")) form ??= match[2].slice(1, -1);
     else role ??= match[2].slice(1);
   }
 }
@@ -89,7 +99,7 @@ function lineMarks(text: string): ReturnType<typeof marks> {
   const colon = /^(edge|msg)\s/.test(text) ? all.rest.indexOf(":") : -1;
   if (colon < 0) return all;
   const link = marks(all.rest.slice(0, colon).trimEnd());
-  return { rest: `${link.rest} ${all.rest.slice(colon)}`, role: all.role ?? link.role, dashed: all.dashed || link.dashed };
+  return { rest: `${link.rest} ${all.rest.slice(colon)}`, role: all.role ?? link.role, dashed: all.dashed || link.dashed, form: all.form ?? link.form };
 }
 
 const halves = (text: string): [string, string] => {
@@ -107,6 +117,7 @@ export function parse(source: string): Diagram {
   const messages: Message[] = [];
   const nodes = new Map<string, FlowNode>();
   let zoned = false;
+  let grouped = false;
   const addSection = (title: string) => {
     sections.push({ title, zones: [], lanes: [], edges: [] });
     zoned = false;
@@ -117,10 +128,13 @@ export function parse(source: string): Diagram {
       throw new ParseError(index + 1, message);
     };
     if (raw.trim() === "" || raw.trimStart().startsWith("#")) return;
-    const { rest: text, role: roleName, dashed } = lineMarks(raw.trim());
+    const { rest: text, role: roleName, dashed, form } = lineMarks(raw.trim());
     if (roleName !== null && !Object.hasOwn(ROLES, roleName)) fail(`unknown role @${roleName}; use ${Object.keys(ROLES).map((r) => `@${r}`).join(" ")}`);
     const role = roleName as Role | null;
+    const formNames = FORMS.map((name) => `[${name}]`).join(" ");
+    if (form !== null && !FORMS.some((name) => name === form)) fail(`unknown form [${form}]; use ${formNames}`);
     const [word, rest] = [/^\S*/.exec(text)![0], text.replace(/^\S*\s*/, "")];
+    if (form !== null && !/^\s/.test(raw) && word !== "actor") fail(`[${form}] is the form of a node or an actor`);
     const belongs = (to: Diagram["kind"]) => {
       if (kind !== null && kind !== to) fail(`"${word}" belongs to a ${to} diagram, not a ${kind} one`);
       kind = to;
@@ -129,15 +143,21 @@ export function parse(source: string): Diagram {
       const [title, sub] = halves(label);
       if (title === "") fail(`${id || "this line"} needs a label`);
       if (!/^[\w-]+$/.test(id)) fail(`"${id}" is not an id; use letters, digits, _ and -`);
-      return { id, title, sub, role: role ?? "base", dashed };
+      return { id, title, sub, role: role ?? "base", dashed, form: (form as Form | null) ?? "box" };
     };
 
     if (/^\s/.test(raw)) {
       const section = sections.at(-1);
       const lane = section?.lanes.at(-1);
       if (!section || !lane) return fail("an indented line is a node, and needs a lane above it");
+      if (word === "group") {
+        if (grouped && !lane.nodes.some((node) => node.group === lane.groups.length - 1)) fail("the group above has no nodes");
+        grouped = rest !== "";
+        if (grouped) lane.groups.push(rest);
+        return;
+      }
       if (nodes.has(word)) fail(`id ${word} is already used`);
-      const node: FlowNode = { ...item(word, rest), section: sections.length - 1, lane: section.lanes.length - 1 };
+      const node: FlowNode = { ...item(word, rest), section: sections.length - 1, lane: section.lanes.length - 1, group: grouped ? lane.groups.length - 1 : -1 };
       nodes.set(word, node);
       lane.nodes.push(node);
       return;
@@ -165,7 +185,8 @@ export function parse(source: string): Diagram {
         if (sections.length === 0) addSection("");
         const [title, sub] = halves(rest);
         const section = sections.at(-1)!;
-        section.lanes.push({ title, sub, panel: dashed, zone: zoned ? section.zones.length - 1 : -1, nodes: [] });
+        section.lanes.push({ title, sub, panel: dashed, zone: zoned ? section.zones.length - 1 : -1, groups: [], nodes: [] });
+        grouped = false;
         return;
       }
       case "legend":
@@ -181,7 +202,7 @@ export function parse(source: string): Diagram {
         for (const from of find(match[1])) {
           for (const to of find(match[2])) {
             if (from.section !== to.section) fail(`${from.id} and ${to.id} are in different sections`);
-            if (from.lane === to.lane) fail(`${from.id} and ${to.id} are in the same lane; put them in different lanes`);
+            if (from === to) fail(`${from.id} points at itself`);
             const edges = sections[from.section].edges;
             if (edges.some((edge) => edge.from === from && edge.to === to)) fail(`${from.id} -> ${to.id} is already drawn`);
             edges.push({ from, to, role: role ?? "mute", dashed, label: match[3] ?? "" });
@@ -218,6 +239,7 @@ export function parse(source: string): Diagram {
   const empty = sections.findIndex((section) => section.lanes.length === 0 || section.lanes.some((lane) => lane.nodes.length === 0));
   if (nodes.size === 0) throw new ParseError(lines.length, "nothing to draw: add a lane with nodes, or actors with messages");
   if (sections.some(({ zones, lanes }) => zones.some((_, i) => !lanes.some((lane) => lane.zone === i)))) throw new ParseError(lines.length, "a zone has no lanes");
+  if (sections.some(({ lanes }) => lanes.some(({ groups, nodes }) => groups.some((_, i) => !nodes.some((node) => node.group === i))))) throw new ParseError(lines.length, "a group has no nodes");
   if (empty >= 0) throw new ParseError(lines.length, `section ${empty + 1} has a lane with no nodes`);
   return { kind: "flow", ...head, sections, legend };
 }

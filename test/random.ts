@@ -15,6 +15,7 @@ export function random(seed: number) {
 const TITLES = ["注文 API", "支払いキュー", "在庫", "Web", "同じ話題の繰り返しを抑える", "`script.notify_house`", "Build and publish", "監視・通知", "認証サーバー（社内）"];
 const SUBS = ["", "Next.js", "カードの与信と請求", "`POST /orders`", "遅延・エラー率", "retries up to three times", "重さ・話題・本文・届ける相手を受け取る"];
 const LABELS = ["", "", "", "受付済み", "retry", "結果の Webhook", "`201 Created`"];
+const FORMS = ["", "", "", " [decision]", " [store]", " [person]", " [pill]"];
 const ROLES = ["", "", " @main", " @ok", " @warn", " @bad", " @ext", " @mute"];
 
 export function randomFlow(seed: number): string {
@@ -27,18 +28,21 @@ export function randomFlow(seed: number): string {
     out.push(`lane ${pick(["", "受付", "非同期の処理", "Storage | 保存先と索引"])}${next() < 0.3 ? " ~" : ""}`);
     lanes.push([]);
     for (let j = 0, size = int(1, 5); j < size; j++) {
+      if (next() < 0.15) out.push(`  group ${pick(["ECS", "本番クラスタの中"])}`);
+      else if (next() < 0.1) out.push("  group");
       const id = `n${i}_${j}`;
       const sub = pick(SUBS);
       lanes[i].push(id);
-      out.push(`  ${id} ${pick(TITLES)}${sub ? ` | ${sub}` : ""}${pick(ROLES)}${next() < 0.2 ? " ~" : ""}`);
+      out.push(`  ${id} ${pick(TITLES)}${sub ? ` | ${sub}` : ""}${pick(FORMS)}${pick(ROLES)}${next() < 0.2 ? " ~" : ""}`);
     }
   }
   const seen = new Set<string>();
   for (let i = 0, count = int(1, 12); i < count; i++) {
     const from = int(0, lanes.length - 1);
-    const to = (from + int(1, lanes.length - 1)) % lanes.length;
-    const pair = `${pick(lanes[from])} -> ${pick(lanes[to])}`;
-    if (seen.has(pair)) continue;
+    const to = next() < 0.3 ? from : (from + int(1, lanes.length - 1)) % lanes.length;
+    const [a, b] = [pick(lanes[from]), pick(lanes[to])];
+    const pair = `${a} -> ${b}`;
+    if (a === b || seen.has(pair)) continue;
     seen.add(pair);
     const label = pick(LABELS);
     out.push(`edge ${pair}${pick(ROLES)}${next() < 0.2 ? " ~" : ""}${label ? ` : ${label}` : ""}`);

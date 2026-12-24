@@ -27,7 +27,7 @@ function draw(shape: Shape, style: Style): string {
         .join("");
     }
     case "box": {
-      const { fill, line } = box(shape.x, shape.y, shape.width, shape.height, shape.key, style, shape.dashed);
+      const { fill, line } = box(shape, shape.key, style, shape.dashed);
       const dash = shape.dashed ? " dash" : "";
       if (fill === line) return `<path d="${fill}" class="f-${shape.role} s-${shape.role} b${dash}"/>`;
       return `<path d="${fill}" class="f-${shape.role}"/><path d="${line}" class="s-${shape.role} l b${dash}"/>`;
@@ -35,7 +35,7 @@ function draw(shape: Shape, style: Style): string {
     case "panel":
       return `<rect x="${round(shape.x)}" y="${round(shape.y)}" width="${round(shape.width)}" height="${round(shape.height)}" rx="10" class="panel"/>`;
     case "frame":
-      return `<path d="${box(shape.x, shape.y, shape.width, shape.height, shape.key, style, true).line}" class="s-mute l frame"/>`;
+      return `<path d="${box({ ...shape, form: "box" }, shape.key, style, true).line}" class="s-mute l frame"/>`;
     case "stroke": {
       const role = shape.role === "rule" ? "rule" : `s-${shape.role}`;
       return `<path d="${polyline(shape.points, shape.key, style)}" class="${role} l${shape.dashed ? " dash" : ""}"/>`;

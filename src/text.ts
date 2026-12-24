@@ -17,7 +17,7 @@ interface Char {
 const budoux = loadDefaultJapaneseParser();
 const CODE_SCALE = 0.94;
 /** Marks that may not start a line, and marks that may not end one. */
-const NOT_FIRST = /^[、。，．・：；！？」』）】〉》〕ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ,.:;!?)\]}%]/u;
+const NOT_FIRST = /^[、。，．・·：；！？」』）】〉》〕ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ,.:;!?)\]}%]/u;
 const NOT_LAST = /[「『（【〈《〔(\[{]$/u;
 
 export const faceOf = (run: { code: boolean }, weight: Weight): Face => (run.code ? "code" : weight);

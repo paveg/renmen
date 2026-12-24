@@ -40,6 +40,22 @@ test("a link does not pass the example off as its figure", async ({ page, contex
   await expect(page.getByText("SVG をダウンロード")).not.toHaveAttribute("href");
 });
 
+test("opening a link draws its text once", async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage;
+    let drawings = 0;
+    Worker.prototype.postMessage = function (message) {
+      document.documentElement.dataset.drawings = String(++drawings);
+      post.call(this, message);
+    };
+  });
+  await page.goto(linkTo("title 別の図\nlane\n a 表"));
+  await drawn(page);
+  await page.clock.runFor(1_000);
+  await expect(page.locator("html")).toHaveAttribute("data-drawings", "1");
+});
+
 test("a link opened in the page can be undone", async ({ page, browserName }) => {
   await page.goto("");
   await drawn(page);

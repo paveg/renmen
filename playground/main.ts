@@ -38,6 +38,7 @@ let worker: Worker | null = null;
 let patience = 0;
 
 function draw(): void {
+  clearTimeout(typing);
   shared.textContent = "";
   wanted = { text: editor.value, style, mode };
   if (!inFlight) send();

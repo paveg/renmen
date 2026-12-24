@@ -15,6 +15,8 @@ One statement per line. A line that starts with `#` is a comment. A file holds o
 
     lane heading | note        the next stage; end with ~ to shade it
       id label | explanation   a node in that lane (indented)
+      id label || explanation  the same, set above or below the box when lanes run
+                               across the page and that side is free
       group label              a boundary around the nodes that follow in that lane; a bare group ends it
     edge a b -> c d : label    a line from each on the left to each on the right
     zone label                 a boundary around the lanes that follow; a bare zone ends it

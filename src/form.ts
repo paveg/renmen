@@ -15,7 +15,7 @@ export function around(form: Form, width: number, height: number): { width: numb
     case "decision": {
       // A rectangle fits a diamond when its shares of the two diagonals add up to 1. Keep the diamond flat.
       const text = height - 14;
-      const across = width + text / FLAT;
+      const across = width - 20 + text / FLAT;
       return { width: Math.ceil(across), height: Math.ceil(across * FLAT) };
     }
     case "store":

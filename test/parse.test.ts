@@ -11,6 +11,12 @@ test("reads marks before or after a label", () => {
   }
 });
 
+test("tells an explanation in the box from one beside it", () => {
+  const flow = parse("lane\n a A | in || out\n b B || out\n c C | in");
+  assert.ok(flow.kind === "flow");
+  assert.deepEqual(flow.sections[0].lanes[0].nodes.map(({ sub, note }) => [sub, note]), [["in", "out"], ["", "out"], ["in", ""]]);
+});
+
 test("draws every pair of a many-to-many edge", () => {
   const flow = parse("lane\n a A\n b B\nlane\n c C\n d D\nedge a b -> c, d");
   assert.ok(flow.kind === "flow");

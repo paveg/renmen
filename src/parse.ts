@@ -7,6 +7,8 @@ export interface Item {
   id: string;
   title: string;
   sub: string;
+  /** An explanation set beside the box rather than in it. */
+  note: string;
   role: Role;
   dashed: boolean;
   form: Form;
@@ -140,10 +142,11 @@ export function parse(source: string): Diagram {
       kind = to;
     };
     const item = (id: string, label: string): Item => {
-      const [title, sub] = halves(label);
+      const [inside, note = ""] = label.split(/\s*\|\|\s*/);
+      const [title, sub] = halves(inside);
       if (title === "") fail(`${id || "this line"} needs a label`);
       if (!/^[\w-]+$/.test(id)) fail(`"${id}" is not an id; use letters, digits, _ and -`);
-      return { id, title, sub, role: role ?? "base", dashed, form: (form as Form | null) ?? "box" };
+      return { id, title, sub, note, role: role ?? "base", dashed, form: (form as Form | null) ?? "box" };
     };
 
     if (/^\s/.test(raw)) {

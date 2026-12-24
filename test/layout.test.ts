@@ -133,6 +133,22 @@ test("a zone frames its own lanes and no others", () => {
   }
 });
 
+test("a note is outside its box across the page, and inside it down the page", () => {
+  const source = parse("lane\n a 記録 | 毎日 || 手で変えた分\nlane\n b 学ぶ\nedge a -> b");
+  for (const [direction, outside] of [["right", true], ["down", false]] as const) {
+    const { scene } = compose(source, { direction });
+    const box = boxes(scene).find(({ what }) => what === "a")!;
+    const inside = words(scene).filter((text) => holds(box, text)).map(({ what }) => what);
+    assert.deepEqual(inside, outside ? ["記録", "毎日"] : ["記録", "毎日", "手で変えた分"]);
+  }
+});
+
+test("a chain is straight where the width allows, whatever stands beside it", () => {
+  const { scene } = compose(parse("lane\n p 長い名前の箱\n a A\n q Q\nlane\n r R\n b B\n s 長い名前の箱\nlane\n c C\nedge a -> b\nedge b -> c"), { direction: "down" });
+  const middle = boxes(scene).filter(({ what }) => "abc".includes(what)).map(({ left, right }) => Math.round((left + right) / 2));
+  assert.equal(new Set(middle).size, 1);
+});
+
 test("nodes keep the order they are written in", () => {
   const { scene } = compose(parse(randomFlow(7)), { direction: "right" });
   const byLane = Map.groupBy(boxes(scene), (box) => box.what.split("_")[0]);

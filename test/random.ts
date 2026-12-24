@@ -33,7 +33,7 @@ export function randomFlow(seed: number): string {
       const id = `n${i}_${j}`;
       const sub = pick(SUBS);
       lanes[i].push(id);
-      out.push(`  ${id} ${pick(TITLES)}${sub ? ` | ${sub}` : ""}${pick(FORMS)}${pick(ROLES)}${next() < 0.2 ? " ~" : ""}`);
+      out.push(`  ${id} ${pick(TITLES)}${sub ? ` ${next() < 0.3 ? "||" : "|"} ${sub}` : ""}${pick(FORMS)}${pick(ROLES)}${next() < 0.2 ? " ~" : ""}`);
     }
   }
   const seen = new Set<string>();

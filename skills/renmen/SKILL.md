@@ -33,6 +33,8 @@ If `renmen` is not on PATH, write the file, say that it was not rendered, and po
 |---|---|
 | a warning that text is too small | split the diagram, or move nodes so fewer share a lane; do not raise `--fit` past the real column |
 | a shape that does not suit the page | force it with `--direction right` or `--direction down` |
+| boxes crowded with text | move explanations out with `\|\|`, which works with `--direction right` |
+| a diagram much taller than wide | put the next step in the same lane instead of a new one; past 4 decisions, draw two diagrams |
 | lines crossing | reorder the nodes within a lane, or move one to another lane |
 | a tangle around one node | give the edges one role so they join, or drop the minor ones |
 | a label breaking badly | shorten it; `\n` only as a last resort |

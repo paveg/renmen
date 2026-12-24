@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { fontOf } from "./font.ts";
+import { readResvg } from "./host.ts";
 import type { Face } from "./theme.ts";
 
 /** Loaded only for a PNG: an SVG needs none of it. */
@@ -8,7 +7,7 @@ let loading: Promise<typeof import("@resvg/resvg-wasm")> | undefined;
 async function load() {
   const resvg = await import("@resvg/resvg-wasm");
   try {
-    await resvg.initWasm(readFileSync(createRequire(import.meta.url).resolve("@resvg/resvg-wasm/index_bg.wasm")));
+    await resvg.initWasm(readResvg());
   } catch (error) {
     // The program that calls this may use resvg as well.
     if (!/already initialized/i.test(String(error))) throw error;

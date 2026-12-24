@@ -1,4 +1,4 @@
-import { brotliCompressSync, constants } from "node:zlib";
+import { brotli } from "./host.ts";
 
 export type Table = [tag: string, data: Buffer];
 
@@ -46,9 +46,7 @@ export function woff2(tables: Table[]): Buffer {
   const sorted = tables.toSorted(([a], [b]) => KNOWN.indexOf(a) - KNOWN.indexOf(b));
   // For outlines, 3 is the number that says "as they are".
   const directory = Buffer.from(sorted.flatMap(([tag, data]) => [KNOWN.indexOf(tag) | (tag === "glyf" || tag === "loca" ? 0xc0 : 0), ...base128(data.length)]));
-  const body = brotliCompressSync(Buffer.concat(sorted.map(([, data]) => data)), {
-    params: { [constants.BROTLI_PARAM_QUALITY]: 9, [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_FONT },
-  });
+  const body = brotli(Buffer.concat(sorted.map(([, data]) => data)));
   const header = Buffer.alloc(48);
   header.write("wOF2", "latin1");
   header.writeUInt32BE(0x10000, 4);

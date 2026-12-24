@@ -56,7 +56,8 @@ function charsByFace(scene: Scene): Map<Face, string> {
       for (const char of run.text) used.get(face)!.add(char);
     }
   }
-  return new Map([...used].map(([face, chars]) => [face, [...chars].sort().join("")]));
+  // Browsers reject a font with no outlines, and a face used only for spaces would be one.
+  return new Map([...used].map(([face, chars]) => [face, [...chars].sort().join("")] as const).filter(([, chars]) => chars.trim() !== ""));
 }
 
 export interface SvgOptions {

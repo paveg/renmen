@@ -27,6 +27,11 @@ test("two SVGs share no class or font names, so both can be inlined", async () =
   assert.ok(a.isDisjointFrom(b));
 });
 
+test("embeds no face for spaces alone", async () => {
+  const { svg } = await renderSvg("lane\n a 表 `a` の");
+  assert.equal(svg.match(/@font-face/g)?.length, 2);
+});
+
 test("escapes markup in labels", async () => {
   const { svg } = await renderSvg('title <b> & "c"\nlane\n a <script>');
   assert.match(svg, /<title>&lt;b&gt; &amp; &quot;c&quot;<\/title>/);

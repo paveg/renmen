@@ -1,13 +1,13 @@
-title 変換が遅れても、アップロードは待たせない
+title Uploads never wait for conversion
 lane
-  app アプリ [person]
+  app App [person]
 lane
-  api 画像 API | `POST /images`
+  api Image API | `POST /images`
 lane
-  queue キュー | `image.created` @main
+  queue Queue | `image.created` @main
 lane
-  worker 変換 | WebP を3サイズ @main
-  dlq 退避 | 3回失敗したら @bad
+  worker Convert | WebP in 3 sizes @main
+  dlq Set aside | after 3 failures @bad
 edge app -> api
 edge api -> queue -> worker @main
 edge queue -> dlq @bad ~

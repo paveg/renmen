@@ -1,19 +1,19 @@
-title 注文は、支払いが確定してから在庫を引く
-lead 失敗した支払いは在庫に触れないので、戻す処理がいらない
-lane 受付
+title Stock is taken only after payment settles
+lead A failed payment never touches stock, so there is nothing to undo
+lane Clients
   web Web | Next.js
-  app アプリ | SwiftUI
+  app App | SwiftUI
 lane API
-  order 注文 API | `POST /orders` @main
-lane 非同期の処理 ~
-  queue 支払いキュー | `order.created` @main
-  retry 再試行キュー | 最大3回 @warn ~
-lane 外部と保存先
-  pay 決済サービス | カードの与信 @ext
-  stock 在庫 DB | 引き当て @ok
+  order Order API | `POST /orders` @main
+lane Async work ~
+  queue Payment queue | `order.created` @main
+  retry Retry queue | up to 3 times @warn ~
+lane External and storage
+  pay Payment service | card approval @ext
+  stock Stock DB | allocation @ok
 edge web app -> order
-edge order -> queue @main : 受付済み
-edge order -> stock ~ : 確定後に引く
-edge queue -> pay @main : 請求
-edge retry -> pay @warn ~ : 再送
-edge pay -> order @ext ~ : 結果の Webhook
+edge order -> queue @main : accepted
+edge order -> stock ~ : once settled
+edge queue -> pay @main : charge
+edge retry -> pay @warn ~ : resend
+edge pay -> order @ext ~ : result webhook

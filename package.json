@@ -1,6 +1,6 @@
 {
   "name": "renmen",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Text to diagrams for Japanese and English docs, as self-contained SVG and PNG without a browser",
   "license": "MIT",
   "repository": {

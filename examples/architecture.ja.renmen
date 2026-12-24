@@ -1,0 +1,28 @@
+title 書くのは関係だけ、配置は renmen が決める
+lead 図種ごとに違うのは配置だけで、描画と検査は共通
+lane 入力
+  file `diagram.renmen` | 関係・役割・言葉
+zone renmen
+lane 読み取り
+  parse 構文解析 | 誤りは行番号で返す @main
+lane 配置 ~
+  flow フロー図 | 列・線の経路 @main
+  seq シーケンス図 | 時系列 @main
+  text 文字組み | 改行と字幅
+lane 描画
+  scene Scene | 位置の決まった図形 @main
+lane 出力
+  svg SVG | 明暗2色と字体を内蔵 @ok
+  png PNG | 目で確かめる用 @ok
+zone
+lane 使う人
+  page ブログ・技術文書 | `<img>` で貼る
+  claude Claude スキル | PNG を見て直す @ext
+edge file -> parse @main
+edge parse -> flow seq @main
+edge flow seq -> scene @main
+edge text -> scene ~ : 行
+edge scene -> svg png @main
+edge svg -> page @ok
+edge png -> claude @ok
+edge claude -> file @ext ~ : 書き直す

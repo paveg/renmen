@@ -1,15 +1,15 @@
-title オフラインで書いた変更は、復帰したときに順に届く
-lead 画面は待たせず先に更新し、失敗したときだけ元に戻す
-actor ui 画面 | React
-actor query TanStack Query | キャッシュ @main
-actor idb IndexedDB | 永続化
-actor api API サーバー | Hono @ext
-msg ui -> query : 保存ボタンを押す（`useMutation`）
-msg query -> ui : 先に画面を更新する（楽観的更新） @main ~
-msg query -> idb : 未送信の変更を保存する
+title Changes made offline arrive in order on return
+lead The page updates at once, and rolls back only on failure
+actor ui Page | React
+actor query TanStack Query | cache @main
+actor idb IndexedDB | storage
+actor api API server | Hono @ext
+msg ui -> query : press Save (`useMutation`)
+msg query -> ui : update the page first @main ~
+msg query -> idb : keep the unsent change
 msg query -> api : `POST /todos`
-msg api -> query : 接続できない @bad ~
-msg query -> query : オンラインに戻るまで待つ @warn
-msg query -> api : `POST /todos` を再送する
+msg api -> query : no connection @bad ~
+msg query -> query : wait until online @warn
+msg query -> api : `POST /todos` again
 msg api -> query : `201 Created` @ok ~
-msg query -> ui : 確定した値に置き換える @ok ~
+msg query -> ui : swap in the saved value @ok ~

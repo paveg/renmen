@@ -1,18 +1,18 @@
-title 公開しているのは CDN だけで、DB には外から届かない
-lane 利用者
-  user ブラウザ
-  app iOS アプリ
-lane エッジ
-  cdn CloudFront | WAF・TLS 終端 @ext
+title Only the CDN is public; the database is not
+lane Clients
+  user Browser
+  app iOS app
+lane Edge
+  cdn CloudFront | WAF, TLS @ext
 zone VPC
-lane 公開サブネット ~
-  alb ALB | 443 のみ @main
-lane 非公開サブネット ~
+lane Public subnet ~
+  alb ALB | 443 only @main
+lane Private subnet ~
   api API | ECS Fargate × 3 @main
-  worker ワーカー | ECS Fargate × 1 @main
-lane データ ~
+  worker Worker | ECS Fargate × 1 @main
+lane Data ~
   db Aurora PostgreSQL | Multi-AZ @ok
-  redis ElastiCache | セッション @ok
+  redis ElastiCache | sessions @ok
   sqs SQS | `order.created` @ok
 edge user app -> cdn
 edge cdn -> alb @main

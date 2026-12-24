@@ -1,0 +1,21 @@
+title 公開しているのは CDN だけで、DB には外から届かない
+lane 利用者
+  user ブラウザ
+  app iOS アプリ
+lane エッジ
+  cdn CloudFront | WAF・TLS 終端 @ext
+zone VPC
+lane 公開サブネット ~
+  alb ALB | 443 のみ @main
+lane 非公開サブネット ~
+  api API | ECS Fargate × 3 @main
+  worker ワーカー | ECS Fargate × 1 @main
+lane データ ~
+  db Aurora PostgreSQL | Multi-AZ @ok
+  redis ElastiCache | セッション @ok
+  sqs SQS | `order.created` @ok
+edge user app -> cdn
+edge cdn -> alb @main
+edge alb -> api @main
+edge api -> db redis sqs
+edge worker -> sqs db ~

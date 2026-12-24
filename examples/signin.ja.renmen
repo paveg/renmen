@@ -1,0 +1,15 @@
+title メールのリンクで、15分以内に1回だけサインインできる
+actor web ブラウザ
+actor api API
+actor db Postgres [store]
+actor mail Resend @ext
+msg web -> api : `POST /auth/link`
+msg api -> db : 使い捨てトークンを保存
+msg api -> mail : リンクを送る
+msg web -> api : `GET /auth/verify?token=…` @main
+when トークンが有効
+msg api -> db : トークンを消す
+msg api -> web : `session` Cookie @ok ~
+when 期限切れか使用済み
+msg api -> web : `410 Gone` @bad ~
+msg web -> web : 新しいリンクを案内する

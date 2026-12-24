@@ -21,12 +21,32 @@ test("the committed images are what their sources draw", async () => {
     const name = file.replace(".renmen", "");
     assert.equal(read(`docs/images/${name}.svg`), (await renderSvg(read(`examples/${file}`), { background: true })).svg, `run: node src/cli.ts examples/${file} --background --format svg -o docs/images/${name}`);
   }
-  const { svg } = await renderSvg(read("examples/upload.renmen"), { style: "rough", background: true });
-  assert.equal(read("docs/images/upload-rough.svg"), svg, "run: node src/cli.ts examples/upload.renmen --style rough --background --format svg -o docs/images/upload-rough");
+  for (const language of ["", ".ja"]) {
+    const { svg } = await renderSvg(read(`examples/upload${language}.renmen`), { style: "rough", background: true });
+    assert.equal(read(`docs/images/upload-rough${language}.svg`), svg, `run: node src/cli.ts examples/upload${language}.renmen --style rough --background --format svg -o docs/images/upload-rough${language}`);
+  }
 });
 
-test("the README opens with the text of the diagram it shows", () => {
-  assert.ok(read("README.md").includes(read("examples/upload.renmen")));
+test("each README opens with the text of the diagram it shows", () => {
+  for (const language of ["", ".ja"]) assert.ok(read(`README${language}.md`).includes(read(`examples/upload${language}.renmen`)));
+});
+
+test("every example is in both languages, with the same nodes and arrows", () => {
+  const files = readdirSync(new URL("../examples", import.meta.url));
+  const shape = (file: string) =>
+    read(`examples/${file}`).split("\n").map((line) => (/^(edge|msg)/.test(line) ? line.replace(/ : .*?(?=( @\w+)?( ~)?$)/, "") : /^( +|actor )\w+/.exec(line)?.[0] ?? line.split(" ")[0]));
+  for (const file of files.filter((name) => !name.endsWith(".ja.renmen"))) assert.deepEqual(shape(file.replace(".renmen", ".ja.renmen")), shape(file), file);
+  assert.equal(files.filter((name) => name.endsWith(".ja.renmen")).length * 2, files.length);
+});
+
+test("the two READMEs have the same sections, images, options and commands, each in its language", () => {
+  const [english, japanese] = [".en", ".ja"].map((language) => {
+    const text = read(`README${language.replace(".en", "")}.md`);
+    const all = (pattern: RegExp) => [...text.matchAll(pattern)].map((match) => match[1]);
+    return { sections: all(/^(##) /gm).length, images: all(/!\[.*?\]\((.*?)\)/g).map((image) => image.replace(language, "")), options: all(/^\| `(--.*?)` \|/gm), code: all(/```\w*\n(.*?)```/gs).filter((code) => !code.startsWith("title ")).map((code) => code.replace(/ +#.*/g, "")) };
+  });
+  assert.deepEqual(japanese, english);
+  for (const [, image] of read("README.ja.md").matchAll(/!\[.*?\]\((docs.*?)\)/g)) assert.match(image, /\.ja\.svg$/);
 });
 
 test("the syntax lists every role, and the CLI prints it", () => {

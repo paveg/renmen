@@ -1,22 +1,22 @@
-title 通知は1つの入口に集める
-lead 送り手は `notify.send` だけを呼ぶ。送り先・時間帯・繰り返しは入口の側が決める
-lane 送り手
-  billing 請求 | 支払いの失敗
-  deploy デプロイ | 成功と失敗
-  monitor 監視 | 遅延・エラー率
-  report 週次レポート | 利用状況のまとめ
-lane 入口
-  send `notify.send` | 重さ・話題・本文・届ける相手を受け取る @main
-lane 順に判断する ~
-  route 重さで送り先を選ぶ | `routes.yaml` の表 @warn
+title Every notification goes through one door
+lead Senders only call `notify.send`; the door decides where, when and how often
+lane Senders
+  billing Billing | failed payments
+  deploy Deploys | pass or fail
+  monitor Monitoring | latency, errors
+  report Weekly report | usage summary
+lane The door
+  send `notify.send` | takes urgency, topic, body and recipient @main
+lane Decide in turn ~
+  route Pick a channel by urgency | from `routes.yaml` @warn
 lane
-  quiet 夜間は急ぎだけ通す @warn
+  quiet Only urgent ones at night @warn
 lane
-  dedupe 同じ話題の繰り返しを抑える @warn
-lane 送り先
-  pager PagerDuty | 緊急 @ok
-  slack Slack `#ops` | 日常・記録 @ok
-  mail メール | 届ける相手へ @ok
+  dedupe Hold back repeats of a topic @warn
+lane Channels
+  pager PagerDuty | urgent @ok
+  slack Slack `#ops` | routine, records @ok
+  mail Mail | to the recipient @ok
 edge billing deploy monitor report -> send @main
 edge send -> route @main
 edge route -> quiet @main

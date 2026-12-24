@@ -8,9 +8,22 @@ export interface Request {
   style?: Style | undefined;
   mode: Mode;
 }
-export type Answer =
-  | { kind: "drawn"; title: string; style: Style; preview: string; file: string; warnings: string[] }
-  | { kind: "mistakes"; problems: ParseError["problems"] }
-  | { kind: "failed"; message: string };
+export interface Mark {
+  line: number;
+  hit: "area" | "line" | null;
+  path: string;
+}
+export interface Figure {
+  title: string;
+  style: Style;
+  width: number;
+  height: number;
+  marks: Mark[];
+  preview: string;
+  file: string | null;
+  warnings: string[];
+}
+export type Failure = "long" | "slow" | "program" | "letters" | "unknown";
+export type Answer = ({ kind: "drawn" } & Figure) | { kind: "mistakes"; problems: ParseError["problems"] } | { kind: "failed"; why: Failure };
 export type Progress = { kind: "busy" } | { kind: "loading"; received: number; total: number };
-export type Reply = Progress | Answer;
+export type Reply = Progress | Answer | { kind: "letters"; loaded: boolean };

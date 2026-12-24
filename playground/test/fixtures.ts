@@ -27,20 +27,21 @@ export const test = base.extend<{ allowed: RegExp; requests: string[]; page: Pag
   },
 });
 
-export const editor = (page: Page) => page.getByRole("textbox", { name: "テキスト" });
-export const figure = (page: Page) => page.getByRole("img");
-export const drawn = (page: Page) => expect(page.getByText("テキストのとおりの図です。")).toBeVisible();
+export const editor = (page: Page) => page.getByRole("textbox", { name: /^(Text|テキスト)$/ });
+export const figure = (page: Page) => page.locator("#image");
+export const drawn = (page: Page) => expect(page.getByText(/^(The diagram matches the text\.|図はテキストのとおりです。)$/)).toBeVisible();
+export const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 
 export async function redraw(page: Page, act: () => Promise<unknown>): Promise<void> {
-  const link = page.getByRole("link", { name: "SVG をダウンロード" });
-  const before = (await link.getAttribute("href"))!;
+  const link = page.locator("#download");
+  const before = (await link.getAttribute("href")) ?? "";
   await act();
   await expect(link).not.toHaveAttribute("href", before);
   await drawn(page);
 }
 
 export async function downloaded(page: Page): Promise<string> {
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "SVG をダウンロード" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: /^(Download SVG|SVG をダウンロード)$/ }).click()]);
   expect(download.suggestedFilename()).toBe("renmen.svg");
   return readFileSync(await download.path(), "utf8");
 }

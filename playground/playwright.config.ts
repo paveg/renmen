@@ -6,7 +6,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  use: { baseURL: "http://127.0.0.1:4173/renmen/", locale: "ja-JP" },
+  use: { baseURL: "http://127.0.0.1:4173/renmen/", locale: "en-US" },
   projects: [
     { name: "chromium", use: devices["Desktop Chrome"] },
     { name: "webkit", use: devices["Desktop Safari"] },

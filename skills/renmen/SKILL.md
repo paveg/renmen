@@ -42,5 +42,5 @@ The plugin puts `renmen` on the PATH of the Bash tool. If it is not there, write
 
 ## Put it on the page
 
-Commit the `.renmen` file next to the SVG. Use `<img>` or a Markdown image, with alt text that says what the diagram says. The SVG carries light and dark colors itself, so add no filter.
+Commit the `.renmen` file next to the SVG. Use `<img>` or a Markdown image, with alt text that says what the diagram says. The SVG carries light and dark colors itself, so add no filter. For a page that stays white in dark mode, such as a README on npm, render with `--background`.
 `set style rough` in the file gives a looser hand; use it for a draft or a casual post, or if the project's other diagrams look that way.

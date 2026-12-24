@@ -19,10 +19,10 @@ test("every example, in files and in the docs, renders without a warning", () =>
 test("the committed images are what their sources draw", async () => {
   for (const file of readdirSync(new URL("../examples", import.meta.url))) {
     const name = file.replace(".renmen", "");
-    assert.equal(read(`docs/images/${name}.svg`), (await renderSvg(read(`examples/${file}`))).svg, `run: node src/cli.ts examples/${file} --format svg -o docs/images/${name}`);
+    assert.equal(read(`docs/images/${name}.svg`), (await renderSvg(read(`examples/${file}`), { background: true })).svg, `run: node src/cli.ts examples/${file} --background --format svg -o docs/images/${name}`);
   }
-  const { svg } = await renderSvg(read("examples/upload.renmen"), { style: "rough" });
-  assert.equal(read("docs/images/upload-rough.svg"), svg, "run: node src/cli.ts examples/upload.renmen --style rough --format svg -o docs/images/upload-rough");
+  const { svg } = await renderSvg(read("examples/upload.renmen"), { style: "rough", background: true });
+  assert.equal(read("docs/images/upload-rough.svg"), svg, "run: node src/cli.ts examples/upload.renmen --style rough --background --format svg -o docs/images/upload-rough");
 });
 
 test("the README opens with the text of the diagram it shows", () => {

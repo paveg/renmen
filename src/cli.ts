@@ -16,6 +16,7 @@ Draw a text file as an SVG, and as a PNG to look at. Prints the files it writes,
       --style <name>     sketch, or rough for a looser hand (default sketch)
       --legend <place>   auto or below (default auto: inside a loop that has room, else below)
       --mode <name>      light or dark, for the PNG (default light; the SVG follows the viewer)
+      --background       fill the SVG behind the diagram, for a page that stays white when the viewer is in dark mode
       --scale <n>        PNG pixels per px (default 2)
       --check            write nothing; print the size it would be shown at
   -h, --help
@@ -49,6 +50,7 @@ function args() {
         style: { type: "string" },
         legend: { type: "string" },
         mode: { type: "string", default: "light" },
+        background: { type: "boolean" },
         scale: { type: "string", default: "2" },
         check: { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
@@ -75,6 +77,7 @@ const options = {
   direction: choice<Direction | "auto">("direction", values.direction, ["auto", "right", "down"]),
   style: values.style === undefined ? undefined : choice("style", values.style, STYLES),
   legend: values.legend === undefined ? undefined : choice("legend", values.legend, KEY_PLACES),
+  ...(values.background && { background: true }),
 };
 const mode = choice<Mode>("mode", values.mode, ["light", "dark"]);
 const scale = positive("scale", values.scale);

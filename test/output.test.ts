@@ -90,3 +90,16 @@ test("a background follows the viewer, and the light and dark drawings can share
 test("refuses a PNG too large to draw", async () => {
   await assert.rejects(renderPng(source, { scale: 1000 }), /too large; use a smaller scale/);
 });
+
+test("--background fills the SVG and leaves the PNG filled", () => {
+  const file = join(dir, "bg.renmen");
+  writeFileSync(file, source);
+  const draw = (...flags: string[]) => {
+    assert.equal(cli(file, ...flags).status, 0);
+    return ["svg", "png"].map((type) => readFileSync(join(dir, `bg.${type}`)));
+  };
+  const [clear, png] = draw();
+  const [filled, samePng] = draw("--background");
+  assert.ok(!clear.includes('class="page"') && filled.includes('class="page"'));
+  assert.ok(png.equals(samePng));
+});

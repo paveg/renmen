@@ -1,12 +1,66 @@
+<div align="center">
+
 # renmen
 
-> **renmen** (連綿): in Japanese calligraphy, letting one character flow into the next without lifting the brush.
+**Diagrams that [Claude Code](https://code.claude.com) can write and you would put in a blog post.**<br>
+Text in, one self-contained hand-drawn SVG out, in Japanese or English.
 
-Diagrams that Claude Code can write and you would put in a blog post. Text in, one self-contained SVG out, in Japanese or English.
+[![npm](https://img.shields.io/npm/v/renmen)](https://www.npmjs.com/package/renmen)
+[![CI](https://github.com/paveg/renmen/actions/workflows/ci.yml/badge.svg)](https://github.com/paveg/renmen/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[Install](#install) · [Quick start](#quick-start) · [What it draws](#what-it-draws) ·
+[Options](#options) · [Library](#use-it-from-code) · [Limits](#limits) · [Syntax](docs/syntax.md)
 
 ![The app posts an image to the API, which queues it; a worker converts it, and after three failures it is set aside](docs/images/upload.svg)
 
-This is the whole source of that diagram:
+</div>
+
+## Why renmen
+
+An agent is good at saying what connects to what, and bad at placing boxes by coordinates. So a
+renmen file holds only the relations: renmen sizes the boxes, breaks the lines of text and routes
+the arrows. It is built to be used from Claude Code and other coding agents; people can write it by
+hand too.
+
+|  |  |
+| --- | --- |
+| 🤖 **Made for agents** | A diagram is a dozen lines. Every mistake is listed at once with its line, and each run writes a PNG to look at. |
+| 🇯🇵 **Readable Japanese** | Lines break between phrases (文節), and Japanese and Latin letters come from fonts that match. |
+| 🖋️ **Hand-drawn, still legible** | Two styles, `sketch` and `rough`, and a warning when text gets too small for your column. |
+| 📦 **One file to publish** | The SVG carries the characters it uses and both light and dark colors. No web font, no script. |
+| ⚡ **No browser** | About 60 ms to SVG and 240 ms to PNG for [a cloud diagram](examples/cloud.renmen), process start included (Apple M3, Node 26). |
+| 🔁 **Repeatable** | The same text gives the same bytes, so a diff of the SVG means the diagram changed. |
+
+The name is 連綿 (*renmen*): in Japanese calligraphy, letting one character flow into the next
+without lifting the brush.
+
+## Install
+
+In Claude Code, the plugin brings both the command and a skill that writes, renders and checks the
+diagram:
+
+```
+/plugin marketplace add paveg/renmen
+/plugin install renmen@renmen
+```
+
+For a shell, or another agent (give it [`skills/renmen/SKILL.md`](skills/renmen/SKILL.md)):
+
+```sh
+npm install -g renmen
+```
+
+| Requirement | Version |
+| --- | --- |
+| Node.js | `>=22.18` (CI runs 24) |
+| npm | needed by the plugin, which installs its dependencies with it |
+
+## Quick start
+
+In Claude Code, ask for a diagram: "draw how sign-in works", 「この構成を図にして」.
+
+By hand, this is the whole source of the diagram at the top:
 
 ```
 title 変換が遅れても、アップロードは待たせない
@@ -24,30 +78,10 @@ edge api -> queue -> worker @main
 edge queue -> dlq @bad ~
 ```
 
-There are no coordinates, sizes or colors in it. You, or more often an agent, write what connects to what. renmen sizes the boxes, breaks Japanese lines between phrases (文節), and routes the lines.
-
-## Made for agents
-
-renmen is built to be used from Claude Code and other coding agents:
-
-- **Little to write, little to get wrong.** A diagram is a dozen lines about relations, not a page of JSON about positions.
-- **Errors that can be acted on.** Every mistake in a file is listed at once, each with its line and usually its fix.
-- **The syntax is in the tool.** `renmen syntax` prints all of it.
-- **A picture to check.** Each run also writes a PNG for the agent to look at, and prints the size the diagram is shown at, with a warning when its text gets too small.
-- **Repeatable.** The same text gives the same bytes, so a diff of the SVG means the diagram changed.
-
-People can write it by hand too; it is only text.
-
-## Use it from Claude Code
-
+```sh
+renmen upload.renmen   # writes upload.svg and upload.png next to it
+renmen syntax          # prints everything a file can say
 ```
-/plugin marketplace add paveg/renmen
-/plugin install renmen@renmen
-```
-
-Then ask for a diagram: "draw how sign-in works", 「この構成を図にして」. The plugin brings the command and a skill that writes the file, renders it, looks at the PNG and fixes it. It needs Node.js 22.18 or later and npm.
-
-For another agent, install the command as below and give it [`skills/renmen/SKILL.md`](skills/renmen/SKILL.md).
 
 ## What it draws
 
@@ -55,21 +89,22 @@ For another agent, install the command as below and give it [`skills/renmen/SKIL
 |---|---|
 | **Architecture**, with boundaries around layers and services | **Sequence**, with a frame around each outcome |
 | ![A cloud architecture](docs/images/cloud.svg) | ![Signing in with a link sent by mail](docs/images/signin.svg) |
-| **Flow**, with labels, several entries and exits | **The same, in the `rough` style** |
+| **Flow**, with labels, several entries and exits | **The `rough` style**, on the diagram at the top |
 | ![An order takes stock only after the payment is settled](docs/images/checkout.svg) | ![The upload diagram drawn in a looser hand](docs/images/upload-rough.svg) |
 
-Two styles, `sketch` (the default) and `rough`, differ in both lines and letters. A file picks one with `set style rough`. The sources are in [`examples/`](examples/), and the syntax is in [`docs/syntax.md`](docs/syntax.md).
+The sources are in [`examples/`](examples/), and the syntax is in [`docs/syntax.md`](docs/syntax.md).
 
-## Use it from a shell
+## Options
 
-```bash
-npm install -g renmen
-renmen diagram.renmen
-```
+| Option | What it does |
+| --- | --- |
+| `--fit <px>` | Width of the column it will be shown in (default 768). The one that matters most: renmen lays the diagram out rightward and downward, and keeps the shortest one whose text stays near full size at that width. |
+| `--style <name>` | `sketch` (default) or `rough`. A file can say it too: `set style rough`. |
+| `--background` | Fills the space behind the SVG, which is otherwise transparent. |
+| `--mode <name>` | `light` or `dark`, for the PNG. The SVG follows the viewer. |
+| `--check` | Writes nothing; prints the size it would be shown at. |
 
-This writes `diagram.svg` and `diagram.png` next to the input. `--fit <px>` is the option that matters most: the width of the column the diagram will be shown in (default 768). renmen lays the diagram out rightward and downward, and keeps the shortest one whose text stays near full size at that width. `--help` lists the rest.
-
-No browser starts, so a run is quick: [`examples/cloud.renmen`](examples/cloud.renmen) takes about 60 ms to SVG and 240 ms to PNG, process start included (Apple M3, Node 26, median of 11 runs).
+`renmen --help` lists the rest.
 
 ## Use it from code
 
@@ -86,6 +121,8 @@ A mistake in the source throws a `ParseError` whose `problems` each have a `line
 
 Use `<img>`. The SVG carries the characters it uses and both color modes, so it needs no web font and follows `prefers-color-scheme`. In Chrome it also follows the `color-scheme` of the page around it, so a site with its own dark-mode switch needs only `color-scheme: dark` on the dark side. Safari and Firefox are untested.
 
+A page that stays white for viewers in dark mode, such as a README on npm, needs `--background`: it fills the space behind the diagram, which is otherwise transparent. The diagrams here are drawn with it.
+
 ## Limits
 
 - Text widths ignore kerning.
@@ -99,10 +136,16 @@ Use `<img>`. The SVG carries the characters it uses and both color modes, so it 
 
 `parse` reads the text, a layout in `src/layout/` turns it into a `Scene` of positioned shapes, and `svg` draws any scene in either style. A new kind of diagram is a new layout.
 
+## Documentation
+
+- [Syntax](docs/syntax.md): everything a file can say, also printed by `renmen syntax`
+- [Skill](skills/renmen/SKILL.md): how an agent plans, draws and checks a diagram
+- [Examples](examples/): the sources of the diagrams on this page, and more
+
 ## Thanks
 
 The hand-drawn look is inspired by [Excalidraw](https://excalidraw.com). renmen shares no code or fonts with it. Japanese line breaks come from [BudouX](https://github.com/google/budoux), and PNGs from [resvg](https://github.com/linebender/resvg).
 
-## Licenses
+## License
 
-The code is MIT. The fonts in `fonts/` are under the SIL Open Font License: [Klee One](fonts/OFL-KleeOne.txt), cut down to the characters of Windows-31J and common symbols; [Yomogi](fonts/OFL-Yomogi.txt), cut down to JIS level 1 and common symbols; [Shantell Sans](fonts/OFL-ShantellSans.txt), cut down to two weights and Latin; and [M PLUS 1 Code](fonts/OFL-MPLUS1Code.txt), cut down to weight 500 and Latin. Each SVG embeds only the characters it uses.
+[MIT](LICENSE). The fonts in `fonts/` are under the SIL Open Font License: [Klee One](fonts/OFL-KleeOne.txt), cut down to the characters of Windows-31J and common symbols; [Yomogi](fonts/OFL-Yomogi.txt), cut down to JIS level 1 and common symbols; [Shantell Sans](fonts/OFL-ShantellSans.txt), cut down to two weights and Latin; and [M PLUS 1 Code](fonts/OFL-MPLUS1Code.txt), cut down to weight 500 and Latin. Each SVG embeds only the characters it uses.

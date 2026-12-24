@@ -103,3 +103,17 @@ test("--background fills the SVG and leaves the PNG filled", () => {
   assert.ok(!clear.includes('class="page"') && filled.includes('class="page"'));
   assert.ok(png.equals(samePng));
 });
+
+test("drawing makes no network call", () => {
+  const guard = `import dgram from "node:dgram"; import dns from "node:dns"; import net from "node:net";
+    const stop = () => process.exit(9);
+    net.Socket.prototype.connect = dns.lookup = dgram.createSocket = stop;`;
+  const guarded = (...args: string[]) =>
+    spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(guard)}`, ...args], { encoding: "utf8" });
+  // The guard has to catch a call for its silence to mean anything.
+  assert.equal(guarded("-e", 'fetch("http://127.0.0.1:59999")').status, 9);
+  const file = join(dir, "net.renmen");
+  writeFileSync(file, source);
+  const run = guarded(new URL("../src/cli.ts", import.meta.url).pathname, file);
+  assert.equal(run.status, 0, run.stderr);
+});

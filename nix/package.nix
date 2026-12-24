@@ -16,6 +16,11 @@ buildNpmPackage {
   inherit (importNpmLock) npmConfigHook;
   npmFlags = [ "--ignore-scripts" ];
 
+  # A test runs this script, and the Linux sandbox has no /usr/bin/env.
+  postPatch = ''
+    patchShebangs bin
+  '';
+
   doCheck = true;
   checkPhase = ''
     runHook preCheck

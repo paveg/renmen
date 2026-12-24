@@ -1,0 +1,39 @@
+{
+  "name": "renmen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Text to diagrams for Japanese and English docs, as self-contained SVG and PNG without a browser",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "renmen": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "fonts",
+    "docs/syntax.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@resvg/resvg-wasm": "^2.6.2",
+    "budoux": "^0.11.0",
+    "subset-font": "^2.10.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}

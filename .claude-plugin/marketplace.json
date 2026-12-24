@@ -1,0 +1,7 @@
+{
+  "name": "renmen",
+  "owner": { "name": "paveg", "url": "https://github.com/paveg" },
+  "plugins": [
+    { "name": "renmen", "source": "./", "description": "Draw diagrams for docs and blog posts from a few lines of text, in Japanese or English" }
+  ]
+}

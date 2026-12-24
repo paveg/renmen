@@ -1,0 +1,77 @@
+import { layoutFlow, type Direction } from "./layout/flow.ts";
+import { layoutSequence } from "./layout/sequence.ts";
+import { parse, type Diagram } from "./parse.ts";
+import { toPng } from "./png.ts";
+import type { Scene } from "./scene.ts";
+import { toSvg } from "./svg.ts";
+import { plain } from "./text.ts";
+import { TYPE, type Mode, type Style } from "./theme.ts";
+
+export { parse, ParseError, type Diagram } from "./parse.ts";
+export type { Direction, Mode, Scene, Style };
+
+/** Below this, in px, the smallest text is reported as too small to read. */
+export const READABLE = 11;
+
+export interface LayoutOptions {
+  /** Width in px of the column the diagram will be shown in. */
+  fit?: number;
+  direction?: Direction | "auto";
+}
+export interface Composition {
+  scene: Scene;
+  /** Size in px of the smallest text once the diagram is scaled to `fit`. */
+  smallest: number;
+  warnings: string[];
+}
+
+/** Lay the diagram out several ways and keep the one whose text is largest at `fit`, then the shortest. */
+export function compose(diagram: Diagram, { fit = 768, direction = "auto" }: LayoutOptions = {}): Composition {
+  const directions: Direction[] = direction === "auto" ? ["right", "down"] : [direction];
+  const measures = [168, 136, 108];
+  const scenes =
+    diagram.kind === "sequence"
+      ? measures.map((measure) => layoutSequence(diagram, { measure }))
+      : directions.flatMap((way) => measures.map((measure) => layoutFlow(diagram, { direction: way, measure })));
+  const sized = scenes.map((scene) => ({ scene, smallest: TYPE.body * Math.min(1, fit / scene.width) }));
+  const best = sized.reduce((a, b) => (b.smallest > a.smallest || (b.smallest === a.smallest && b.scene.height < a.scene.height) ? b : a));
+  const warnings =
+    best.smallest < READABLE
+      ? [`the smallest text is ${best.smallest.toFixed(1)}px when shown ${fit}px wide (the diagram is ${best.scene.width}px); split it, or shorten its labels`]
+      : [];
+  return { ...best, warnings };
+}
+
+export interface RenderOptions extends LayoutOptions {
+  style?: Style;
+  mode?: Mode | "auto";
+  background?: boolean;
+}
+
+export async function renderSvg(source: string, options: RenderOptions = {}): Promise<Composition & { svg: string }> {
+  const diagram = parse(source);
+  const composition = compose(diagram, options);
+  const svg = await toSvg(composition.scene, {
+    title: plain(diagram.title),
+    description: plain(diagram.lead),
+    style: options.style ?? "sketch",
+    mode: options.mode ?? "auto",
+    background: options.background ?? false,
+    embedFonts: true,
+  });
+  return { ...composition, svg };
+}
+
+export async function renderPng(source: string, options: RenderOptions & { mode?: Mode; scale?: number } = {}): Promise<Composition & { png: Uint8Array }> {
+  const diagram = parse(source);
+  const composition = compose(diagram, options);
+  const svg = await toSvg(composition.scene, {
+    title: "",
+    description: "",
+    style: options.style ?? "sketch",
+    mode: options.mode ?? "light",
+    background: options.background ?? true,
+    embedFonts: false,
+  });
+  return { ...composition, png: await toPng(svg, options.scale ?? 2) };
+}

@@ -1,0 +1,86 @@
+import { drawBox, label } from "../label.ts";
+import type { Sequence } from "../parse.ts";
+import { HEAD, MARGIN, setLines, widest, type Point, type Scene, type Shape } from "../scene.ts";
+import { wrap } from "../text.ts";
+import { TYPE } from "../theme.ts";
+
+const LEADING = 18;
+const LOOP = 26;
+
+export function layoutSequence(diagram: Sequence, { measure }: { measure: number }): Scene {
+  const actors = diagram.actors.map((actor) => ({ actor, words: label(actor, measure * 0.8), x: 0 }));
+  const messages = diagram.messages.map((message) => {
+    const lines = wrap(message.text, TYPE.body, "medium", measure * 1.4);
+    return { ...message, lines, size: widest(lines, TYPE.body, "medium"), low: Math.min(message.from, message.to), high: Math.max(message.from, message.to) };
+  });
+
+  // Space between neighbours: room for their boxes, then for each message, shortest reach first.
+  const gaps = actors.map(({ words }, i) => (i === 0 ? words.width / 2 : (actors[i - 1].words.width + words.width) / 2 + 24));
+  for (const { low, high, size } of messages.toSorted((a, b) => a.high - a.low - (b.high - b.low))) {
+    if (low === high) {
+      if (low + 1 < gaps.length) gaps[low + 1] = Math.max(gaps[low + 1], size + LOOP + 22);
+      continue;
+    }
+    const span = gaps.slice(low + 1, high + 1).reduce((sum, gap) => sum + gap, 0);
+    const short = Math.max(0, size + 30 - span) / (high - low);
+    for (let i = low + 1; i <= high; i++) gaps[i] += short;
+  }
+  let x = MARGIN;
+  actors.forEach((actor, i) => (actor.x = x += gaps[i]));
+  const loops = messages.filter(({ low, high }) => low === high && low === actors.length - 1).map(({ size }) => size + LOOP + 10);
+  const content = x - MARGIN + Math.max(actors.at(-1)!.words.width / 2, ...loops);
+  const width = Math.ceil(Math.max(content, widest(wrap(diagram.title, TYPE.title, "bold", content), TYPE.title, "bold")));
+
+  const shapes: Shape[] = [];
+  let y = MARGIN;
+  if (diagram.title) y = setLines(shapes, wrap(diagram.title, TYPE.title, "bold", width), MARGIN, y, { size: TYPE.title, leading: 30, weight: "bold", tone: "ink" });
+  if (diagram.lead) y = setLines(shapes, wrap(diagram.lead, TYPE.body, "medium", width), MARGIN, y + 2, { size: TYPE.body, leading: 21, tone: "sub" });
+  if (diagram.title || diagram.lead) y += 18;
+
+  const top = y;
+  const boxHeight = Math.max(...actors.map(({ words }) => words.height));
+  y += boxHeight + 10;
+  const body: Shape[] = [];
+  /** Where words sit, so the lifelines can stop on either side of them. */
+  const words: { left: number; right: number; top: number; bottom: number }[] = [];
+  messages.forEach(({ from, to, lines, size, role, dashed }, i) => {
+    const tone = role === "mute" || role === "base" ? "ink" : role;
+    const a = actors[from].x;
+    const b = actors[to].x;
+    y += 10;
+    if (from === to) {
+      const height = Math.max(18, lines.length * LEADING);
+      const left = a + LOOP + 8;
+      setLines(body, lines, left, y, { size: TYPE.body, leading: LEADING, tone });
+      words.push({ left, right: left + size, top: y, bottom: y + lines.length * LEADING });
+      const [start, end] = [y + height / 2 - 8, y + height / 2 + 8];
+      const points: Point[] = [[a, start], [a + LOOP, start], [a + LOOP, end], [a + HEAD, end]];
+      body.push({ type: "stroke", key: `message${i}`, points, role, dashed }, { type: "head", at: [a + 1, end], to: "left", role });
+      y += height + 6;
+      return;
+    }
+    const middle = (a + b) / 2;
+    const below = setLines(body, lines, middle, y, { size: TYPE.body, leading: LEADING, tone, centered: true });
+    words.push({ left: middle - size / 2, right: middle + size / 2, top: y, bottom: below });
+    y = below + 4;
+    const forward = b > a ? 1 : -1;
+    body.push(
+      { type: "stroke", key: `message${i}`, points: [[a, y], [b - HEAD * forward, y]], role, dashed },
+      { type: "head", at: [b - forward, y], to: forward > 0 ? "right" : "left", role },
+    );
+    y += 6;
+  });
+  const bottom = y + 14;
+
+  for (const { actor, words: text, x: at } of actors) {
+    const breaks = words.filter(({ left, right }) => left - 4 < at && at < right + 4);
+    let start = top + boxHeight;
+    for (const gap of [...breaks, { top: bottom, bottom }]) {
+      if (gap.top - start > 1) shapes.push({ type: "stroke", key: `${actor.id}|${Math.round(start)}`, points: [[at, start], [at, gap.top]], role: "rule", dashed: false });
+      start = gap.bottom;
+    }
+    drawBox(shapes, actor, text, { x: at - text.width / 2, y: top, width: text.width, height: boxHeight });
+  }
+  shapes.push(...body);
+  return { width: width + MARGIN * 2, height: Math.ceil(bottom + MARGIN), shapes };
+}

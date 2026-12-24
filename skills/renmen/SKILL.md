@@ -42,4 +42,4 @@ If `renmen` is not on PATH, write the file, say that it was not rendered, and po
 ## Put it on the page
 
 Commit the `.renmen` file next to the SVG. Use `<img>` or a Markdown image, with alt text that says what the diagram says. The SVG carries light and dark colors itself, so add no filter.
-`--style clean` replaces the hand-drawn lines with plain ones; follow the project if its other diagrams look that way.
+`set style clean` in the file replaces the hand-drawn lines with plain ones, and `set font` changes the hand; follow the project if its other diagrams look that way.

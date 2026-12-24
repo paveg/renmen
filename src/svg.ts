@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import subsetFont from "subset-font";
-import { FONTS, type Face } from "./font.ts";
+import { fontOf, type Face } from "./font.ts";
 import { box, head, trace } from "./pen.ts";
 import type { Scene, Shape } from "./scene.ts";
 import { faceOf, sizeOf, widthOf } from "./text.ts";
@@ -46,7 +46,7 @@ function draw(shape: Shape, style: Style): string {
   }
 }
 
-function charsByFace(scene: Scene): Map<Face, string> {
+export function charsByFace(scene: Scene): Map<Face, string> {
   const used = new Map<Face, Set<string>>();
   for (const shape of scene.shapes) {
     if (shape.type !== "text") continue;
@@ -78,22 +78,21 @@ export async function toSvg(scene: Scene, options: SvgOptions): Promise<string> 
   const scoped = (css: string) => css.replace(/(^|\})(?=\.)/g, `$1.${id} `);
 
   let fonts = "";
-  let [latin, kana, code] = ["", "", ""];
+  const family = (face: Face) => id + { latin: "", latinBold: "", klee: "k", yomogi: "y", code: "c" }[face];
+  const own = (face: Face) => (options.embedFonts ? `${family(face)},` : "");
   if (options.embedFonts) {
     const faces = await Promise.all(
       [...charsByFace(scene)].map(async ([face, chars]) => {
-        const data = await subsetFont(FONTS[face].data, chars, { targetFormat: "woff2", noLayoutClosure: true });
-        const family = face === "code" ? `${id}c` : face === "kana" ? `${id}k` : id;
-        return `@font-face{font-family:${family};font-weight:${face === "latinBold" ? 700 : face === "kana" ? 600 : 500};src:url(data:font/woff2;base64,${Buffer.from(data).toString("base64")})}`;
+        const data = await subsetFont(fontOf(face).data, chars, { targetFormat: "woff2", noLayoutClosure: true });
+        return `@font-face{font-family:${family(face)};font-weight:${{ latin: 500, latinBold: 700, klee: 600, yomogi: 400, code: 500 }[face]};src:url(data:font/woff2;base64,${Buffer.from(data).toString("base64")})}`;
       }),
     );
     fonts = faces.join("");
-    [latin, kana, code] = [`${id},`, `${id}k,`, `${id}c,`];
   }
   const css =
     fonts +
-    `.${id} text{font-family:${latin}"Shantell Sans",sans-serif;font-weight:500;stroke-width:0;stroke-linejoin:round}` +
-    scoped(`.bold{font-weight:700}.kana{font-family:${kana}"Klee One","Klee One SemiBold","Hiragino Maru Gothic ProN",sans-serif;font-weight:600;stroke-width:.012em}.kana.bold{stroke-width:.045em}.code{font-family:${code}"M PLUS 1 Code",monospace;font-weight:500}.l{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.b{stroke-width:1.3}.s-main{stroke-width:2.1}.rule{stroke-width:1.2}.dash{stroke-dasharray:7 6}.frame{stroke-width:1}`) +
+    `.${id} text{font-family:${own("latin")}"Shantell Sans",sans-serif;font-weight:500;stroke-width:0;stroke-linejoin:round}` +
+    scoped(`.bold{font-weight:700}.klee{font-family:${own("klee")}"Klee One","Klee One SemiBold","Hiragino Maru Gothic ProN",sans-serif;font-weight:600;stroke-width:.014em}.klee.bold{stroke-width:.055em}.yomogi{font-family:${own("yomogi")}Yomogi,"Hiragino Maru Gothic ProN",sans-serif;font-weight:400;stroke-width:.03em}.yomogi.bold{stroke-width:.075em}.code{font-family:${own("code")}"M PLUS 1 Code",monospace;font-weight:500}.l{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.b{stroke-width:1.3}.s-main{stroke-width:2.1}.rule{stroke-width:1.2}.dash{stroke-dasharray:7 6}.frame{stroke-width:1}`) +
     (options.mode === "auto" ? `${scoped(colors("light"))}@media(prefers-color-scheme:dark){${scoped(colors("dark"))}}` : scoped(colors(options.mode)));
   const mode = options.mode === "auto" ? "light" : options.mode;
   const page = options.background ? `<rect width="${width}" height="${height}" fill="${PAGE[mode].background}"/>` : "";

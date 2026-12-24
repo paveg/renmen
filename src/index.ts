@@ -3,12 +3,13 @@ import { layoutSequence } from "./layout/sequence.ts";
 import { parse, type Diagram } from "./parse.ts";
 import { toPng } from "./png.ts";
 import type { Scene } from "./scene.ts";
-import { toSvg } from "./svg.ts";
-import { plain } from "./text.ts";
-import { TYPE, type Mode, type Style } from "./theme.ts";
+import { charsByFace, toSvg } from "./svg.ts";
+import { plain, setIn } from "./text.ts";
+import { TYPE, type KeyPlace, type Mode, type Style, type Typeface } from "./theme.ts";
 
 export { parse, ParseError, type Diagram } from "./parse.ts";
-export type { Direction, Mode, Scene, Style };
+export { KEY_PLACES, STYLES, TYPEFACES } from "./theme.ts";
+export type { Direction, KeyPlace, Mode, Scene, Style, Typeface };
 
 /** Below this, in px, the smallest text is reported as too small to read. */
 export const READABLE = 11;
@@ -19,6 +20,9 @@ export interface LayoutOptions {
   /** Width in px of the column the diagram will be shown in. */
   fit?: number;
   direction?: Direction | "auto";
+  /** These two, and `style`, default to what the file sets. */
+  font?: Typeface | undefined;
+  legend?: KeyPlace | undefined;
 }
 export interface Composition {
   scene: Scene;
@@ -28,13 +32,17 @@ export interface Composition {
 }
 
 /** Lay the diagram out several ways and keep the shortest that is shown near full size at `fit`, or else the one with the largest text. */
-export function compose(diagram: Diagram, { fit = 768, direction = "auto" }: LayoutOptions = {}): Composition {
+export function compose(diagram: Diagram, options: LayoutOptions = {}): Composition {
+  return setIn(options.font ?? diagram.settings.font ?? "klee", () => composed(diagram, options));
+}
+
+function composed(diagram: Diagram, { fit = 768, direction = "auto", legend = diagram.settings.legend ?? "auto" }: LayoutOptions): Composition {
   const directions: Direction[] = direction === "auto" ? ["right", "down"] : [direction];
   const measures = [216, 184, 152];
   const scenes =
     diagram.kind === "sequence"
       ? measures.map((measure) => layoutSequence(diagram, { measure }))
-      : directions.flatMap((way) => measures.map((measure) => layoutFlow(diagram, { direction: way, measure })));
+      : directions.flatMap((way) => measures.map((measure) => layoutFlow(diagram, { direction: way, measure, legend })));
   const sized = scenes.map((scene) => ({ scene, smallest: TYPE.body * Math.min(1, fit / scene.width) }));
   const best = sized.reduce((a, b) => {
     const [now, then] = [Math.min(b.smallest, COMFORTABLE), Math.min(a.smallest, COMFORTABLE)];
@@ -48,7 +56,7 @@ export function compose(diagram: Diagram, { fit = 768, direction = "auto" }: Lay
 }
 
 export interface RenderOptions extends LayoutOptions {
-  style?: Style;
+  style?: Style | undefined;
   mode?: Mode | "auto";
   background?: boolean;
 }
@@ -59,7 +67,7 @@ export async function renderSvg(source: string, options: RenderOptions = {}): Pr
   const svg = await toSvg(composition.scene, {
     title: plain(diagram.title),
     description: plain(diagram.lead),
-    style: options.style ?? "sketch",
+    style: options.style ?? diagram.settings.style ?? "sketch",
     mode: options.mode ?? "auto",
     background: options.background ?? false,
     embedFonts: true,
@@ -73,10 +81,10 @@ export async function renderPng(source: string, options: RenderOptions & { mode?
   const svg = await toSvg(composition.scene, {
     title: "",
     description: "",
-    style: options.style ?? "sketch",
+    style: options.style ?? diagram.settings.style ?? "sketch",
     mode: options.mode ?? "light",
     background: options.background ?? true,
     embedFonts: false,
   });
-  return { ...composition, png: await toPng(svg, options.scale ?? 2) };
+  return { ...composition, png: await toPng(svg, charsByFace(composition.scene).keys(), options.scale ?? 2) };
 }

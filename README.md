@@ -28,7 +28,10 @@ node dist/cli.js diagram.renmen
 This writes `diagram.svg` and `diagram.png` next to the input. `--help` lists the options. The ones that matter most:
 
 - `--fit <px>`: the width of the column the diagram will be shown in (default 768). renmen lays the diagram out rightward and downward and keeps the shortest one whose text stays near full size at that width. It warns when the smallest text would drop below 11px.
-- `--style sketch|clean`: hand-drawn lines (the default) or plain ones.
+- `--style sketch|rough|clean`: hand-drawn lines (the default), looser ones, or plain ones.
+- `--font klee|shantell|yomogi`: Klee One throughout (the default), Shantell Sans for Latin, or that with Yomogi for Japanese.
+
+A file can set these for itself: `set style rough`, `set font shantell`.
 
 ## Write a diagram
 
@@ -64,4 +67,4 @@ Drawn by renmen from [`examples/architecture.renmen`](examples/architecture.renm
 
 ## Licenses
 
-The code is MIT. The fonts in `fonts/` are under the SIL Open Font License: [Klee One](fonts/OFL-KleeOne.txt); [Shantell Sans](fonts/OFL-ShantellSans.txt), cut down to two weights and Latin; and [M PLUS 1 Code](fonts/OFL-MPLUS1Code.txt) cut down to weight 500 and Latin. Each SVG embeds only the characters it uses.
+The code is MIT. The fonts in `fonts/` are under the SIL Open Font License: [Klee One](fonts/OFL-KleeOne.txt); [Yomogi](fonts/OFL-Yomogi.txt); [Shantell Sans](fonts/OFL-ShantellSans.txt), cut down to two weights and Latin; and [M PLUS 1 Code](fonts/OFL-MPLUS1Code.txt) cut down to weight 500 and Latin. Each SVG embeds only the characters it uses.

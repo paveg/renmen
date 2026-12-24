@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { compose, parse, renderPng, renderSvg, type Direction, type Mode, type Style } from "./index.ts";
+import { compose, KEY_PLACES, parse, renderPng, renderSvg, STYLES, TYPEFACES, type Direction, type Mode } from "./index.ts";
 
 const HELP = `usage: renmen <file.renmen> [options]
        renmen syntax
@@ -13,12 +13,15 @@ Draw a text file as an SVG, and as a PNG to look at. Prints the files it writes.
       --format <list>    svg, png or svg,png (default svg,png)
       --fit <px>         width of the column it will be shown in (default 768)
       --direction <way>  auto, right or down (default auto: whichever keeps text largest at --fit)
-      --style <name>     sketch or clean (default sketch)
+      --style <name>     sketch, rough or clean lines (default sketch)
+      --font <name>      klee, or shantell or yomogi for a looser hand (default klee)
+      --legend <place>   auto or below (default auto: inside a loop that has room, else below)
       --mode <name>      light or dark, for the PNG (default light; the SVG follows the viewer)
       --scale <n>        PNG pixels per px (default 2)
       --check            read and lay out only; write nothing
   -h, --help
 
+A file can set its own style, font and legend; these options win over it.
 A mistake in the file stops it with the line number and exit code 1. Text that would be too
 small to read at --fit is a warning.`;
 
@@ -44,7 +47,9 @@ function args() {
         format: { type: "string", default: "svg,png" },
         fit: { type: "string", default: "768" },
         direction: { type: "string", default: "auto" },
-        style: { type: "string", default: "sketch" },
+        style: { type: "string" },
+        font: { type: "string" },
+        legend: { type: "string" },
         mode: { type: "string", default: "light" },
         scale: { type: "string", default: "2" },
         check: { type: "boolean", default: false },
@@ -70,7 +75,9 @@ if (input === "syntax") {
 const options = {
   fit: positive("fit", values.fit),
   direction: choice<Direction | "auto">("direction", values.direction, ["auto", "right", "down"]),
-  style: choice<Style>("style", values.style, ["sketch", "clean"]),
+  style: values.style === undefined ? undefined : choice("style", values.style, STYLES),
+  font: values.font === undefined ? undefined : choice("font", values.font, TYPEFACES),
+  legend: values.legend === undefined ? undefined : choice("legend", values.legend, KEY_PLACES),
 };
 const mode = choice<Mode>("mode", values.mode, ["light", "dark"]);
 const scale = positive("scale", values.scale);

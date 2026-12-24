@@ -7,6 +7,10 @@ One statement per line. A line that starts with `#` is a comment. A file holds o
     title  the claim the diagram makes
     lead   one sentence under it
 
+    set style rough            sketch (default), rough or clean lines
+    set font shantell          klee (default); shantell for a looser Latin; yomogi for looser Japanese too
+    set legend below           auto (default) puts the key inside a loop that has room for it
+
 - Backticks set an identifier in the code face: `POST /orders`.
 - `\n` breaks a line at that point. Leave the rest to renmen, which breaks Japanese between phrases.
 - The fonts have no emoji.

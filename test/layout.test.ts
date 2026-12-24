@@ -149,6 +149,15 @@ test("a chain is straight although the lanes put it a little to either side", ()
   assert.equal(new Set(middle).size, 1);
 });
 
+test("a legend goes inside a loop with room for it, and below when asked", () => {
+  const loop = parse("lane\n a 記録する\n f 返す\nlane\n b 学ぶことを決める\n e 上げることを決める\nlane\n c 試す\n d 確かめる\nedge a -> b\nedge b -> c ~\nedge c -> d\nedge d -> e\nedge e -> f\nedge f -> a\nlegend 人を待つ ~");
+  for (const [legend, inside] of [["auto", true], ["below", false]] as const) {
+    const { scene } = compose(loop, { direction: "right", legend });
+    const text = words(scene).find(({ what }) => what === "人を待つ")!;
+    assert.equal(text.bottom < Math.max(...boxes(scene).map(({ bottom }) => bottom)), inside);
+  }
+});
+
 test("nodes keep the order they are written in", () => {
   const { scene } = compose(parse(randomFlow(7)), { direction: "right" });
   const byLane = Map.groupBy(boxes(scene), (box) => box.what.split("_")[0]);

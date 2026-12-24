@@ -1,4 +1,4 @@
-import { ROLES, type Role } from "./theme.ts";
+import { KEY_PLACES, ROLES, STYLES, TYPEFACES, type KeyPlace, type Role, type Style, type Typeface } from "./theme.ts";
 
 export const FORMS = ["decision", "store", "person", "pill"] as const;
 export type Form = (typeof FORMS)[number] | "box";
@@ -55,9 +55,17 @@ export interface Message {
   role: Role;
   dashed: boolean;
 }
+/** What a file can set about its own look. */
+export interface Settings {
+  style?: Style;
+  font?: Typeface;
+  legend?: KeyPlace;
+}
+const SETTINGS = { style: STYLES, font: TYPEFACES, legend: KEY_PLACES };
 interface Head {
   title: string;
   lead: string;
+  settings: Settings;
 }
 export interface Flow extends Head {
   kind: "flow";
@@ -112,7 +120,7 @@ const halves = (text: string): [string, string] => {
 export function parse(source: string): Diagram {
   const lines = source.split(/\r?\n/);
   let kind: Diagram["kind"] | null = null;
-  const head: Head = { title: "", lead: "" };
+  const head: Head = { title: "", lead: "", settings: {} };
   const sections: Section[] = [];
   const legend: Legend[] = [];
   const actors: Item[] = [];
@@ -170,6 +178,14 @@ export function parse(source: string): Diagram {
       case "lead":
         head[word] = rest;
         return;
+      case "set": {
+        const [name, value] = rest.split(/\s+/);
+        if (!Object.hasOwn(SETTINGS, name)) return fail(`no setting "${name}"; use ${Object.keys(SETTINGS).join(", ")}`);
+        const allowed: readonly string[] = SETTINGS[name as keyof Settings];
+        if (!allowed.includes(value)) fail(`set ${name} to ${allowed.join(", ")}`);
+        Object.assign(head.settings, { [name]: value });
+        return;
+      }
       case "section":
         belongs("flow");
         addSection(rest);

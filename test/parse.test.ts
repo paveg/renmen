@@ -28,6 +28,8 @@ for (const [name, source, message] of [
   ["a repeated id", "lane\n a A\n a B", /^line 3: id a is already used/],
   ["an unknown role", "lane\n a A @blue", /^line 2: unknown role @blue; use @base/],
   ["an edge to itself", "lane\n a A\nedge a -> a", /^line 3: a points at itself/],
+  ["an unknown setting", "set size 3", /^line 1: no setting "size"; use style, font, legend/],
+  ["an unknown value", "set font arial", /^line 1: set font to klee, shantell, yomogi/],
   ["an unknown form", "lane\n a A [cloud]", /^line 2: unknown form \[cloud\]; use \[decision\]/],
   ["a group with no nodes", "lane\n a A\n group B", /a group has no nodes/],
   ["a node before any lane", " a A", /^line 1: .*needs a lane/],

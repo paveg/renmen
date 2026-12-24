@@ -47,6 +47,7 @@ export function randomFlow(seed: number): string {
     const label = pick(LABELS);
     out.push(`edge ${pair}${pick(ROLES)}${next() < 0.2 ? " ~" : ""}${label ? ` : ${label}` : ""}`);
   }
+  if (next() < 0.5) out.push(`legend ${pick(TITLES)} ~`);
   return out.join("\n");
 }
 

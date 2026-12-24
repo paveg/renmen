@@ -3,7 +3,7 @@ import { drawBox, label, noteRoom, type Label } from "../label.ts";
 import type { Edge, Flow, FlowNode, Section } from "../parse.ts";
 import { MARGIN, mean, setLines, TIP, widest, type Point, type Scene, type Shape } from "../scene.ts";
 import { wrap, type Line } from "../text.ts";
-import { TYPE } from "../theme.ts";
+import { TYPE, type KeyPlace } from "../theme.ts";
 
 // Lanes run along the main axis and nodes along the cross axis: "right" puts main on x, "down" puts it on y.
 export type Direction = "right" | "down";
@@ -11,11 +11,12 @@ export interface FlowOptions {
   direction: Direction;
   /** Widest line of text in a box, in px. */
   measure: number;
+  legend?: KeyPlace;
 }
 
 const NODE_GAP = 24;
 const PASS_GAP = 18;
-const LINK_GAP = { right: 68, down: 52 };
+const LINK_GAP = { right: 84, down: 52 };
 /** The most a lane with room to spare adds to each of its gaps. */
 const SPARE_GAP = 44;
 /** How far a lane may pass the longest one, on either side, to make a line straight. */
@@ -644,20 +645,65 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
   });
 
   if (flow.legend.length > 0) {
-    let x = MARGIN;
-    for (const [i, { text, role, dashed }] of flow.legend.entries()) {
-      const lines = wrap(text, TYPE.body, "medium", width - 48);
-      const size = widest(lines, TYPE.body, "medium") + 48;
-      if (x > MARGIN && x + size > MARGIN + width) {
-        x = MARGIN;
-        y += 22;
-      }
-      shapes.push({ type: "stroke", key: `legend${i}`, points: [[x, y], [x + 38, y]], axis: "x", role, dashed });
-      const bottom = setLines(shapes, lines, x + 48, y - LABEL_LEADING / 2, { size: TYPE.body, leading: LABEL_LEADING, tone: "sub" });
-      y = bottom - LABEL_LEADING / 2;
+    const entries = flow.legend.map((entry) => {
+      const lines = wrap(entry.text, TYPE.body, "medium", width - 48);
+      return { ...entry, lines, size: widest(lines, TYPE.body, "medium") + 48 };
+    });
+    const row = entries.reduce((sum, { size }) => sum + size, 0) + (entries.length - 1) * 22;
+    const deepest = Math.max(...entries.map(({ lines }) => lines.length)) * LABEL_LEADING;
+    const inside = options.legend === "auto" ? clearing(shapes, row, deepest) : null;
+    let [x, middle] = inside ? [inside[0], inside[1] + LABEL_LEADING / 2] : [MARGIN, y];
+    let bottom = middle;
+    entries.forEach(({ lines, size, role, dashed }, i) => {
+      if (!inside && x > MARGIN && x + size > MARGIN + width) [x, middle] = [MARGIN, bottom + 22];
+      shapes.push({ type: "stroke", key: `legend${i}`, points: [[x, middle], [x + 38, middle]], axis: "x", role, dashed });
+      bottom = Math.max(bottom, setLines(shapes, lines, x + 48, middle - LABEL_LEADING / 2, { size: TYPE.body, leading: LABEL_LEADING, tone: "sub" }) - LABEL_LEADING / 2);
       x += size + 22;
-    }
-    y += 32;
+    });
+    if (!inside) y = bottom + 32;
   }
   return { width: width + MARGIN * 2, height: Math.ceil(y - 32 + MARGIN), shapes };
+}
+
+/** Where a block this size fits with room to spare in a space closed on all sides, such as the middle of a loop: the roomiest place, or null. */
+function clearing(shapes: Shape[], width: number, height: number): Point | null {
+  const ROOM = 22;
+  const taken = shapes.flatMap((shape): { left: number; right: number; top: number; bottom: number }[] => {
+    if (shape.type === "head") return [];
+    if (shape.type === "stroke") {
+      return shape.points.slice(1).map(([x, y], i) => {
+        const [px, py] = shape.points[i];
+        return { left: Math.min(x, px), right: Math.max(x, px), top: Math.min(y, py), bottom: Math.max(y, py) };
+      });
+    }
+    if (shape.type === "text") {
+      const wide = widest([shape.line], shape.size, shape.weight);
+      const left = shape.centered ? shape.x - wide / 2 : shape.x;
+      return [{ left, right: left + wide, top: shape.y - shape.size, bottom: shape.y + 4 }];
+    }
+    return [{ left: shape.x, right: shape.x + shape.width, top: shape.y, bottom: shape.y + shape.height }];
+  });
+  let best: { at: Point; room: number } | null = null;
+  const [right, bottom] = [Math.max(...taken.map((t) => t.right)), Math.max(...taken.map((t) => t.bottom))];
+  for (let y = ROOM; y + height < bottom; y += 2) {
+    const beside = taken.filter((t) => t.top < y + height + ROOM && t.bottom > y - ROOM);
+    for (let x = ROOM; x + width < right; x += 4) {
+      let [before, after, above, below] = [Infinity, Infinity, Infinity, Infinity];
+      for (const t of beside) {
+        if (t.left < x) before = Math.min(before, x - t.right);
+        else after = Math.min(after, t.left - x - width);
+      }
+      if (before < ROOM || after < ROOM || before === Infinity || after === Infinity) continue;
+      for (const t of taken) {
+        if (t.left >= x + width + ROOM || t.right <= x - ROOM) continue;
+        if (t.top < y) above = Math.min(above, y - t.bottom);
+        else below = Math.min(below, t.top - y - height);
+      }
+      if (above < ROOM || below < ROOM || above === Infinity || below === Infinity) continue;
+      // Even room on both sides counts, up and down before left and right.
+      const room = Math.min(above, below) * 10 + Math.min(before, after);
+      if (!best || room > best.room) best = { at: [x, y], room };
+    }
+  }
+  return best && best.at;
 }

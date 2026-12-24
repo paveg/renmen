@@ -68,14 +68,20 @@ export class Font {
   }
 }
 
-/** Latin has two weights of its own. Japanese has one, which the renderer thickens for bold. */
-export type Face = "latin" | "latinBold" | "kana" | "code";
-
-const load = (file: string) => new Font(readFileSync(new URL(`../fonts/${file}`, import.meta.url)));
-
-export const FONTS: Record<Face, Font> = {
-  latin: load("ShantellSans-Medium-Latin.ttf"),
-  latinBold: load("ShantellSans-Bold-Latin.ttf"),
-  kana: load("KleeOne-SemiBold.ttf"),
-  code: load("MPLUS1Code-Medium-Latin.ttf"),
+const FILES = {
+  latin: "ShantellSans-Medium-Latin.ttf",
+  latinBold: "ShantellSans-Bold-Latin.ttf",
+  klee: "KleeOne-SemiBold.ttf",
+  yomogi: "Yomogi-Regular.ttf",
+  code: "MPLUS1Code-Medium-Latin.ttf",
 };
+/** Shantell Sans has two weights. The Japanese faces have one, which the renderer thickens for bold. */
+export type Face = keyof typeof FILES;
+
+const loaded = new Map<Face, Font>();
+/** A face, read from its file the first time it is used. */
+export function fontOf(face: Face): Font {
+  let font = loaded.get(face);
+  if (!font) loaded.set(face, (font = new Font(readFileSync(new URL(`../fonts/${FILES[face]}`, import.meta.url)))));
+  return font;
+}

@@ -1,10 +1,11 @@
 import { loadDefaultJapaneseParser } from "budoux";
-import { FONTS, type Face } from "./font.ts";
+import { fontOf, type Face } from "./font.ts";
+import type { Typeface } from "./theme.ts";
 
 /** A piece of text set in one script's face. */
 export interface Run {
   text: string;
-  script: "latin" | "kana" | "code";
+  script: "latin" | "klee" | "yomogi" | "code";
 }
 export type Line = Run[];
 export type Weight = "medium" | "bold";
@@ -12,6 +13,25 @@ export type Weight = "medium" | "bold";
 interface Char {
   text: string;
   code: boolean;
+}
+
+let typeface: Typeface = "klee";
+/** Run a layout with its text set in the given typeface. The layout must not be async. */
+export function setIn<T>(face: Typeface, layout: () => T): T {
+  const before = typeface;
+  typeface = face;
+  try {
+    return layout();
+  } finally {
+    typeface = before;
+  }
+}
+function scriptOf({ text, code }: Char): Run["script"] {
+  const has = (face: Face) => fontOf(face).advance(text) !== null;
+  // The code face has Latin only; anything else in a code span is set like the text around it.
+  if (code && has("code")) return "code";
+  if (typeface !== "klee" && has("latin")) return "latin";
+  return typeface === "yomogi" && has("yomogi") ? "yomogi" : "klee";
 }
 
 const budoux = loadDefaultJapaneseParser();
@@ -42,9 +62,8 @@ function toRuns(chars: Char[]): Line {
   const runs: Line = [];
   for (const char of chars) {
     const last = runs.at(-1);
-    // The code face has Latin only; anything else in a code span is set like the text around it.
-    const script = char.code && FONTS.code.advance(char.text) !== null ? "code" : FONTS.latin.advance(char.text) !== null ? "latin" : "kana";
-    const joins = char.text === " " && !char.code && last?.script === "kana";
+    const script = scriptOf(char);
+    const joins = char.text === " " && !char.code && (last?.script === "klee" || last?.script === "yomogi");
     if (last && (last.script === script || joins)) last.text += char.text;
     else runs.push({ text: char.text, script });
   }
@@ -62,7 +81,7 @@ function trim(chars: Char[]): Char[] {
 export function widthOf(line: Line, size: number, weight: Weight): number {
   let width = 0;
   for (const run of line) {
-    const font = FONTS[faceOf(run, weight)];
+    const font = fontOf(faceOf(run, weight));
     for (const char of run.text) {
       const advance = font.advance(char);
       if (advance === null) throw new Error(`the font has no glyph for "${char}" (U+${char.codePointAt(0)!.toString(16).toUpperCase()})`);

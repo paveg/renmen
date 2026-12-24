@@ -6,6 +6,11 @@ import type { Style } from "./theme.ts";
 const RADIUS = 14;
 /** Radius of the corners a line turns. */
 const TURN = 18;
+/** Reach in px of the first and second pass along a line and around a box, and of the corners. */
+const HAND = {
+  sketch: { line: [1.2, 0.8], box: [2.2, 1.4], corner: 2.4 },
+  rough: { line: [2.4, 2.2], box: [4.2, 3.6], corner: 5 },
+};
 const round = (value: number) => Number(value.toFixed(1));
 const at = ([x, y]: Point) => `${round(x)} ${round(y)}`;
 
@@ -53,9 +58,10 @@ export function bend([x, y]: Point, [X, Y]: Point, axis: "x" | "y"): [Point, Poi
 export function trace(points: Point[], axis: "x" | "y", key: string, style: Style, dashed: boolean): string {
   if (style === "clean") return once(points, axis, straight, () => 0);
   const next = random(`${key} curve`);
-  const first = once(points, axis, byHand(key, 1.2), () => (next() - 0.5) * 3);
+  const { line } = HAND[style];
+  const first = once(points, axis, byHand(key, line[0]), () => (next() - 0.5) * 3);
   // Two passes would fill in the gaps of a dashed line.
-  return dashed ? first : first + once(points, axis, byHand(`${key} again`, 0.8), () => (next() - 0.5) * 3);
+  return dashed ? first : first + once(points, axis, byHand(`${key} again`, line[1]), () => (next() - 0.5) * 3);
 }
 
 function once(points: Point[], axis: "x" | "y", draw: Draw, off: () => number): string {
@@ -93,7 +99,7 @@ function once(points: Point[], axis: "x" | "y", draw: Draw, off: () => number): 
 /** An open arrowhead: two strokes that meet at the tip. */
 export function head(tip: Point, to: "left" | "right" | "up" | "down", key: string, style: Style): string {
   const next = random(`${key} head`);
-  const off = () => (style === "sketch" ? (next() - 0.5) * 1.6 : 0);
+  const off = () => (style === "clean" ? 0 : (next() - 0.5) * 1.6);
   const wing = (side: number): Point => {
     const [back, out] = [11 + off(), side * (5.5 + off() / 2)];
     const turned: Record<typeof to, Point> = { right: [-back, out], left: [back, out], down: [out, -back], up: [out, back] };
@@ -189,7 +195,8 @@ export function box(shape: Box, key: string, style: Style, dashed: boolean): { f
   const extra = details(shape);
   if (style === "clean") return { fill, line: fill + extra };
   const next = random(`${key} corners`);
-  const off = () => (next() - 0.5) * 2.4;
-  const first = outline(shape, byHand(key, 2.2), off) + extra;
-  return { fill, line: dashed ? first : first + outline(shape, byHand(`${key} again`, 1.4), off) };
+  const { box: reach, corner } = HAND[style];
+  const off = () => (next() - 0.5) * corner;
+  const first = outline(shape, byHand(key, reach[0]), off) + extra;
+  return { fill, line: dashed ? first : first + outline(shape, byHand(`${key} again`, reach[1]), off) };
 }

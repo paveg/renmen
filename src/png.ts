@@ -25,7 +25,7 @@ export async function toPng(svg: string, chars: Map<Face, string>, { width, heig
   const { Resvg } = await (loading ??= load());
   const image = new Resvg(svg, {
     fitTo: { mode: "zoom", value: scale },
-    font: { fontBuffers: [...chars].map(([face, used]) => fontOf(face).ttf(used)), defaultFontFamily: "Klee One" },
+    font: { fontBuffers: [...chars].map(([face, used]) => fontOf(face).ttf(used)), defaultFontFamily: "Kiwi Maru" },
   });
   return image.render().asPng();
 }

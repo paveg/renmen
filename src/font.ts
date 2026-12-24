@@ -165,7 +165,7 @@ function cmapOf(mapped: (readonly [code: number, glyph: number])[]): Buffer {
 const FILES: Record<Face, string> = {
   latin: "ShantellSans-Medium-Latin.ttf",
   latinBold: "ShantellSans-Bold-Latin.ttf",
-  klee: "KleeOne-SemiBold.ttf",
+  kiwi: "KiwiMaru-Regular.ttf",
   yomogi: "Yomogi-Regular.ttf",
   code: "MPLUS1Code-Medium-Latin.ttf",
 };

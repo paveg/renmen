@@ -149,4 +149,4 @@ The hand-drawn look is inspired by [Excalidraw](https://excalidraw.com). renmen 
 
 ## License
 
-[MIT](LICENSE). The fonts in `fonts/` are under the SIL Open Font License: [Klee One](fonts/OFL-KleeOne.txt), cut down to the characters of Windows-31J and common symbols; [Yomogi](fonts/OFL-Yomogi.txt), cut down to JIS level 1 and common symbols; [Shantell Sans](fonts/OFL-ShantellSans.txt), cut down to two weights and Latin; and [M PLUS 1 Code](fonts/OFL-MPLUS1Code.txt), cut down to weight 500 and Latin. Each SVG embeds only the characters it uses.
+[MIT](LICENSE). The fonts in `fonts/` are under the SIL Open Font License: [Kiwi Maru](fonts/OFL-KiwiMaru.txt), cut down to the characters of Windows-31J and common symbols, with narrower punctuation and a few symbols from [Klee One](fonts/OFL-KleeOne.txt); [Yomogi](fonts/OFL-Yomogi.txt), cut down to JIS level 1 and common symbols; [Shantell Sans](fonts/OFL-ShantellSans.txt), cut down to two weights and Latin, with a Z redrawn so that it does not read as 2; and [M PLUS 1 Code](fonts/OFL-MPLUS1Code.txt), cut down to weight 500 and Latin. Each SVG embeds only the characters it uses.

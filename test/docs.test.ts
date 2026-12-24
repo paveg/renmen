@@ -44,3 +44,15 @@ test("the plugin's command runs from source", () => {
   const run = spawnSync(fileURLToPath(new URL("../bin/renmen", import.meta.url)), ["syntax"], { encoding: "utf8" });
   assert.match(run.stdout, /^# renmen syntax/);
 });
+
+test("words as long as the skill allows stay readable", () => {
+  const rows = read("skills/renmen/SKILL.md").matchAll(/^\| (.+?) \| (\d+) \| \d+ \|$/gm);
+  const most = Object.fromEntries([...rows].map(([, what, japanese]) => [what, "漢".repeat(Number(japanese))]));
+  const node = (id: string) => ` ${id} ${most["node label"]} | ${most["explanation after `\\|`"]}`;
+  const lane = `lane ${most["`lane` heading"]}`;
+  const flow = `title ${most["`title`"]}\nlead ${most["`lead`"]}\n${lane}\n${node("a")}\n${lane}\n${["b", "c", "d"].map(node).join("\n")}\n${lane}\n${node("e")}\n${lane}\n${node("f")}\nedge a -> b c d -> e -> f`;
+  const sequence = (ids: string[], text: string) =>
+    [...ids.map((id) => `actor ${id} 受付`), ...ids.slice(1).map((id, i) => `msg ${ids[i]} -> ${id} : ${text}`)].join("\n");
+  const sources = [flow, sequence(["a", "b", "c", "d"], most["`msg` text, up to 4 actors"]), sequence(["a", "b", "c", "d", "e"], most["`msg` text, 5 actors"])];
+  for (const source of sources) assert.ok(compose(parse(source)).smallest >= 13, source);
+});

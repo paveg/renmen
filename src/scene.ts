@@ -36,8 +36,8 @@ export function setLines(
 ): number {
   const { size, leading, weight = "medium", tone, centered = false } = options;
   lines.forEach((line, i) => {
-    // 0.36 em centres a line of kanji and kana on the middle of its leading.
-    const y = top + i * leading + leading / 2 + size * 0.36;
+    // 0.37 em centres a line of kanji and kana on the middle of its leading.
+    const y = top + i * leading + leading / 2 + size * 0.37;
     shapes.push({ type: "text", line, x, y, size, weight, tone, centered });
   });
   return top + lines.length * leading;

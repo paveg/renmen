@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import subsetFont from "subset-font";
 import { fontOf, type Face } from "./font.ts";
 import { box, head, trace } from "./pen.ts";
 import type { Scene, Shape } from "./scene.ts";
@@ -69,7 +68,7 @@ export interface SvgOptions {
   embedFonts: boolean;
 }
 
-export async function toSvg(scene: Scene, options: SvgOptions): Promise<string> {
+export function toSvg(scene: Scene, options: SvgOptions): string {
   const { width, height } = scene;
   const body = scene.shapes.map((shape) => draw(shape, options.style)).join("");
   // Class and font names carry a hash of the drawing, so several can be inlined in one page.
@@ -80,12 +79,10 @@ export async function toSvg(scene: Scene, options: SvgOptions): Promise<string> 
   const family = (face: Face) => id + { latin: "", latinBold: "", klee: "k", yomogi: "y", code: "c" }[face];
   const own = (face: Face) => (options.embedFonts ? `${family(face)},` : "");
   if (options.embedFonts) {
-    const faces = await Promise.all(
-      [...charsByFace(scene)].map(async ([face, chars]) => {
-        const data = await subsetFont(fontOf(face).data, chars, { targetFormat: "woff2", noLayoutClosure: true });
-        return `@font-face{font-family:${family(face)};font-weight:${{ latin: 500, latinBold: 700, klee: 600, yomogi: 400, code: 500 }[face]};src:url(data:font/woff2;base64,${Buffer.from(data).toString("base64")})}`;
-      }),
-    );
+    const faces = [...charsByFace(scene)].map(([face, chars]) => {
+      const data = fontOf(face).woff2(chars);
+      return `@font-face{font-family:${family(face)};font-weight:${{ latin: 500, latinBold: 700, klee: 600, yomogi: 400, code: 500 }[face]};src:url(data:font/woff2;base64,${data.toString("base64")})}`;
+    });
     fonts = faces.join("");
   }
   const css =

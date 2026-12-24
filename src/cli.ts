@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { compose, KEY_PLACES, parse, renderPng, renderSvg, STYLES, type Direction, type Mode } from "./index.ts";
+import { compose, KEY_PLACES, parse, pngOf, STYLES, svgOf, type Direction, type Mode } from "./index.ts";
 
 const HELP = `usage: renmen <file.renmen> [options]
        renmen syntax
@@ -81,15 +81,15 @@ const scale = positive("scale", values.scale);
 const formats = values.format.split(",").map((format) => choice("format", format.trim(), ["svg", "png"]));
 
 try {
-  const source = readFileSync(input, "utf8");
-  const { warnings } = compose(parse(source), options);
-  for (const warning of warnings) console.error(`renmen: warning: ${warning}`);
+  const diagram = parse(readFileSync(input, "utf8"));
+  const composition = compose(diagram, options);
+  for (const warning of composition.warnings) console.error(`renmen: warning: ${warning}`);
   if (values.check) {
     console.log(`${input}: ok`);
   } else {
     const output = values.output ?? input.replace(/\.renmen$/, "");
     for (const format of new Set(formats)) {
-      const data = format === "svg" ? (await renderSvg(source, options)).svg : (await renderPng(source, { ...options, mode, scale })).png;
+      const data = format === "svg" ? svgOf(diagram, composition, options) : await pngOf(diagram, composition, { ...options, mode, scale });
       writeFileSync(`${output}.${format}`, data);
       console.log(`${output}.${format}`);
     }

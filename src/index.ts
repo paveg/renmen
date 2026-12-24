@@ -60,10 +60,8 @@ export interface RenderOptions extends LayoutOptions {
   background?: boolean;
 }
 
-export async function renderSvg(source: string, options: RenderOptions = {}): Promise<Composition & { svg: string }> {
-  const diagram = parse(source);
-  const composition = compose(diagram, options);
-  const svg = await toSvg(composition.scene, {
+export function svgOf(diagram: Diagram, composition: Composition, options: RenderOptions = {}): string {
+  return toSvg(composition.scene, {
     title: plain(diagram.title),
     description: plain(diagram.lead),
     style: options.style ?? diagram.settings.style ?? "sketch",
@@ -71,13 +69,15 @@ export async function renderSvg(source: string, options: RenderOptions = {}): Pr
     background: options.background ?? false,
     embedFonts: true,
   });
-  return { ...composition, svg };
 }
 
-export async function renderPng(source: string, options: RenderOptions & { mode?: Mode; scale?: number } = {}): Promise<Composition & { png: Uint8Array }> {
-  const diagram = parse(source);
-  const composition = compose(diagram, options);
-  const svg = await toSvg(composition.scene, {
+export interface PngOptions extends RenderOptions {
+  mode?: Mode;
+  scale?: number;
+}
+
+export function pngOf(diagram: Diagram, { scene }: Composition, options: PngOptions = {}): Promise<Uint8Array> {
+  const svg = toSvg(scene, {
     title: "",
     description: "",
     style: options.style ?? diagram.settings.style ?? "sketch",
@@ -85,5 +85,17 @@ export async function renderPng(source: string, options: RenderOptions & { mode?
     background: options.background ?? true,
     embedFonts: false,
   });
-  return { ...composition, png: await toPng(svg, charsByFace(composition.scene).keys(), options.scale ?? 2) };
+  return toPng(svg, charsByFace(scene), options.scale ?? 2);
+}
+
+export async function renderSvg(source: string, options: RenderOptions = {}): Promise<Composition & { svg: string }> {
+  const diagram = parse(source);
+  const composition = compose(diagram, options);
+  return { ...composition, svg: svgOf(diagram, composition, options) };
+}
+
+export async function renderPng(source: string, options: PngOptions = {}): Promise<Composition & { png: Uint8Array }> {
+  const diagram = parse(source);
+  const composition = compose(diagram, options);
+  return { ...composition, png: await pngOf(diagram, composition, options) };
 }

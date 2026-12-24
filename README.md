@@ -64,4 +64,4 @@ Drawn by renmen from [`examples/architecture.renmen`](examples/architecture.renm
 
 ## Licenses
 
-The code is MIT. The fonts in `fonts/` are under the SIL Open Font License: [Klee One](fonts/OFL-KleeOne.txt); [Yomogi](fonts/OFL-Yomogi.txt); [Shantell Sans](fonts/OFL-ShantellSans.txt), cut down to two weights and Latin; and [M PLUS 1 Code](fonts/OFL-MPLUS1Code.txt) cut down to weight 500 and Latin. Each SVG embeds only the characters it uses.
+The code is MIT. The fonts in `fonts/` are under the SIL Open Font License: [Klee One](fonts/OFL-KleeOne.txt), cut down to the characters of Windows-31J and common symbols; [Yomogi](fonts/OFL-Yomogi.txt), cut down to JIS level 1 and common symbols; [Shantell Sans](fonts/OFL-ShantellSans.txt), cut down to two weights and Latin; and [M PLUS 1 Code](fonts/OFL-MPLUS1Code.txt) cut down to weight 500 and Latin. Each SVG embeds only the characters it uses.

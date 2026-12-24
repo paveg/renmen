@@ -62,11 +62,9 @@ Two styles, `sketch` (the default) and `rough`, differ in both lines and letters
 
 ## Use it from a shell
 
-Not on npm yet, so build it from a clone:
-
 ```bash
-npm ci --ignore-scripts && npm run build
-node dist/cli.js diagram.renmen
+npm install -g renmen
+renmen diagram.renmen
 ```
 
 This writes `diagram.svg` and `diagram.png` next to the input. `--fit <px>` is the option that matters most: the width of the column the diagram will be shown in (default 768). renmen lays the diagram out rightward and downward, and keeps the shortest one whose text stays near full size at that width. `--help` lists the rest.

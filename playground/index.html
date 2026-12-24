@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>renmen：テキストから手書き風の図を描く</title>
+<meta name="description" content="テキストを書くと、手書き風の図になります。ブラウザの中だけで動き、1ファイルで完結する SVG をダウンロードできます。">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header>
+<h1 lang="en">renmen</h1>
+<p>テキストを書くと、手書き風の図になります。できた SVG は、そのままブログに貼れます。</p>
+<nav aria-label="関連ページ">
+<a href="https://github.com/paveg/renmen">GitHub</a>
+<a href="https://github.com/paveg/renmen/blob/main/docs/syntax.md">構文（英語）</a>
+</nav>
+</header>
+<main>
+<section aria-labelledby="source-title">
+<div class="bar">
+<h2 id="source-title"><label for="source">テキスト</label></h2>
+<label class="pick">例 <select id="examples" autocomplete="off">
+<option value="upload">画像のアップロード</option>
+<option value="signin">サインイン</option>
+<option value="cloud">クラウドの構成（英語）</option>
+<option value="" id="own" disabled hidden>書いたテキスト</option>
+</select></label>
+</div>
+<p id="link" role="alert"></p>
+<textarea id="source" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="mistakes">
+{{example}}</textarea>
+<div id="mistakes" role="status"></div>
+</section>
+<section aria-labelledby="figure-title">
+<div class="bar">
+<h2 id="figure-title">図</h2>
+<fieldset>
+<legend>スタイル</legend>
+<label lang="en"><input type="radio" name="style" value="sketch" autocomplete="off" checked>sketch</label>
+<label lang="en"><input type="radio" name="style" value="rough" autocomplete="off">rough</label>
+</fieldset>
+<fieldset>
+<legend>配色</legend>
+<label><input type="radio" name="mode" value="light" autocomplete="off">ライト</label>
+<label><input type="radio" name="mode" value="dark" autocomplete="off">ダーク</label>
+</fieldset>
+</div>
+<div class="state"><p id="state" role="status">例の図です。文字の形を読み込むと、テキストのとおりに描き直します。</p><progress id="progress" aria-label="文字の形の読み込み"></progress></div>
+<noscript><p>テキストから図を描くには、JavaScript を有効にしてください。</p></noscript>
+<div id="figure" role="group" aria-labelledby="figure-title" tabindex="0"><img id="image" src="first.svg" width="740" height="268" alt="変換が遅れても、アップロードは待たせない"></div>
+<ul id="warnings" lang="en"></ul>
+<div class="actions">
+<a id="download" class="button" href="first.svg" download="renmen.svg">SVG をダウンロード</a>
+<button type="button" id="share">共有リンクをコピー</button>
+<span id="shared" role="status"></span>
+</div>
+<p class="hint">SVG の配色は、見る人のライト／ダーク設定に合わせて切り替わります。共有するテキストはリンクの中に入り、サーバーには送られません。</p>
+</section>
+<section class="more" aria-labelledby="code-title">
+<h2 id="code-title">Claude Code で使う</h2>
+<p>プラグインを導入すると、「この構成を図にして」と頼むだけで、Claude Code がテキストを書いて図にします。</p>
+<pre tabindex="0" aria-label="プラグインを導入するコマンド"><code>/plugin marketplace add paveg/renmen
+/plugin install renmen@renmen</code></pre>
+</section>
+</main>
+<footer>
+<a href="https://github.com/paveg/renmen/blob/main/README.ja.md">使い方</a>
+<a href="licenses.txt">フォントとライブラリのライセンス</a>
+</footer>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import { fontOf } from "./font.ts";
+import { model, Parser } from "./host.ts";
 import type { Face, Style } from "./theme.ts";
 
 /** A piece of text set in one script's face. */
@@ -36,9 +37,6 @@ function scriptOf({ text, code }: Char): Run["script"] {
   return order.find(has) ?? "kiwi";
 }
 
-// The package's entry also loads an HTML parser, which takes longer than drawing a diagram, so take the two files needed. Its version is pinned for this.
-const part = (path: string) => import(new URL(path, import.meta.resolve("budoux")).href);
-const [{ Parser }, { model }] = (await Promise.all([part("parser.js"), part("data/models/ja.js")])) as [Pick<typeof import("budoux"), "Parser">, { model: Record<string, Record<string, number>> }];
 const budoux = new Parser(model);
 const CODE_SCALE = 0.94;
 /** Marks that may not start a line, and marks that may not end one. */

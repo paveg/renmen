@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { fontOf } from "./font.ts";
+import { sha256 } from "./host.ts";
 import { box, head, trace } from "./pen.ts";
 import type { Scene, Shape } from "./scene.ts";
 import { faceOf, sizeOf, widthOf } from "./text.ts";
@@ -72,7 +72,7 @@ export function toSvg(scene: Scene, options: SvgOptions): string {
   const { width, height } = scene;
   const body = scene.shapes.map((shape) => draw(shape, options.style)).join("");
   // Class and font names carry a hash of the drawing, so several can be inlined in one page, the light and the dark one of a diagram too.
-  const id = `rm${createHash("sha256").update(options.mode + body).digest("hex").slice(0, 8)}`;
+  const id = `rm${sha256(options.mode + body).slice(0, 8)}`;
   const scoped = (css: string) => css.replace(/(^|\})(?=\.)/g, `$1.${id} `);
 
   let fonts = "";

@@ -1,0 +1,17 @@
+{
+  "name": "renmen-playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "check": "tsc -p tsconfig.json",
+    "start": "node build.ts --serve",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@noble/hashes": "2.5.1",
+    "@playwright/test": "1.66.1",
+    "buffer": "6.0.3",
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,99 @@
+:root {
+  color-scheme: light dark;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto;
+  max-width: 1264px;
+  padding: 28px 20px 40px;
+  background: var(--background);
+  color: var(--ink);
+  font: 16px/1.7 "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", Meiryo, system-ui, sans-serif;
+}
+[hidden] { display: none !important; }
+h1, h2, p, ul, pre, fieldset { margin: 0; padding: 0; }
+h1, h2 { font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; line-height: 1.3; }
+h1 { font-size: 26px; }
+h2 { font-size: 17px; }
+a { color: var(--main-line); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--main-line); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; margin-bottom: 28px; }
+nav, footer { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+nav { margin-left: auto; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 768px); gap: 40px 24px; align-items: start; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; min-height: 40px; margin-bottom: 8px; }
+.bar h2 { margin-right: auto; }
+fieldset { display: flex; align-items: center; gap: 14px; border: 0; }
+legend { float: left; padding: 0; color: var(--sub); }
+fieldset label { display: flex; align-items: center; gap: 5px; min-height: 28px; }
+input { accent-color: var(--main-line); width: 17px; height: 17px; margin: 0; }
+.pick { color: var(--sub); }
+
+select, button, .button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--base-fill);
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  padding: 4px 12px;
+}
+select { max-width: 100%; padding: 4px 8px; }
+button, .button { display: inline-block; cursor: pointer; }
+.button[href] { color: var(--main-text); background: var(--main-fill); border-color: var(--main-line); text-decoration: none; }
+.button:not([href]) { color: var(--sub); border-style: dashed; cursor: default; }
+button:hover, .button[href]:hover { border-color: currentColor; }
+
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 27em;
+  max-height: 48em;
+  field-sizing: content;
+  padding: 12px 14px;
+  font: 14px/24px var(--mono);
+  color: var(--ink);
+  background: var(--panel);
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
+  resize: vertical;
+  tab-size: 2;
+}
+textarea[aria-invalid="true"] { border-color: var(--bad-line); }
+
+#link:not(:empty), #mistakes p { margin-bottom: 8px; color: var(--bad-text); }
+#mistakes:not(:empty) { margin-top: 12px; }
+#mistakes ul, #warnings { list-style: none; }
+#mistakes li + li { margin-top: 4px; }
+#mistakes button { width: 100%; text-align: left; font: 14px/1.5 var(--mono); color: var(--bad-text); background: var(--bad-fill); border-color: transparent; overflow-wrap: anywhere; }
+#mistakes button:hover { border-color: var(--bad-line); }
+#warnings li { margin-top: 8px; padding: 4px 12px; border-radius: 10px; font: 14px/1.5 var(--mono); color: var(--warn-text); background: var(--warn-fill); }
+
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; min-height: 28px; margin-bottom: 6px; color: var(--sub); font-size: 14px; }
+progress { width: 120px; accent-color: var(--main-line); }
+#figure { overflow-x: auto; border-radius: 10px; }
+#image { display: block; width: auto; height: auto; max-width: max(100%, calc(768px * 11 / 16)); }
+#figure.old { outline: 2px dashed var(--bad-line); }
+.old #image { opacity: .4; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 16px; }
+.hint { margin-top: 6px; color: var(--sub); font-size: 14px; }
+
+.more { grid-column: 1 / -1; }
+.more p { margin: 6px 0 12px; }
+pre { width: fit-content; max-width: 100%; overflow-x: auto; padding: 12px 16px; font: 14px/1.7 var(--mono); background: var(--panel); border-radius: 10px; }
+code { font: inherit; }
+footer { margin-top: 32px; font-size: 14px; }
+
+@media (max-width: 960px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  nav { margin-left: 0; }
+}
+@media (max-width: 600px) {
+  body { padding: 20px 16px 32px; }
+  /* Below 16px, iOS zooms the page when the text gets the focus. */
+  textarea { font-size: 16px; min-height: 15em; max-height: 15em; }
+}
+@media (scripting: none) { .state { display: none; } }

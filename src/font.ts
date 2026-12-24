@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFont } from "./host.ts";
 import { sfnt, woff2, type Table } from "./sfnt.ts";
 import type { Face } from "./theme.ts";
 
@@ -174,6 +174,6 @@ const loaded = new Map<Face, Font>();
 /** A face, read from its file the first time it is used. */
 export function fontOf(face: Face): Font {
   let font = loaded.get(face);
-  if (!font) loaded.set(face, (font = new Font(readFileSync(new URL(`../fonts/${FILES[face]}`, import.meta.url)))));
+  if (!font) loaded.set(face, (font = new Font(readFont(FILES[face]))));
   return font;
 }

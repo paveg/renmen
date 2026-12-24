@@ -76,7 +76,7 @@ test("the CLI stops on a mistake, names the line, and writes nothing", () => {
 test("--check lays out without writing", () => {
   const file = join(dir, "c.renmen");
   writeFileSync(file, source);
-  assert.equal(cli(file, "--check").stdout, `${file}: ok\n`);
+  assert.match(cli(file, "--check").stdout, /: ok, \d+ x \d+ px with text from \d+\.\d px, in a column 768 px wide\n$/);
   assert.ok(!existsSync(join(dir, "c.svg")));
 });
 

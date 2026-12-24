@@ -83,12 +83,13 @@ function trim(chars: Char[]): Char[] {
   return chars.slice(start, end);
 }
 
+/** Whether some bundled font can draw a character. */
+export const drawable = (char: string): boolean => (["klee", "latin", "yomogi"] as const).some((face) => fontOf(face).advance(char) !== null);
+
 /** A character that no bundled font can draw. */
 export class MissingGlyph extends Error {
-  readonly char: string;
   constructor(char: string) {
     super(`the font has no glyph for "${char}" (U+${char.codePointAt(0)!.toString(16).toUpperCase()})`);
-    this.char = char;
   }
 }
 

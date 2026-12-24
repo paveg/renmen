@@ -6,6 +6,8 @@ import { TYPE } from "../theme.ts";
 
 const LEADING = 21;
 const LOOP = 30;
+/** From an actor's line to the frame of a case around it. */
+const CASE_PAD = 22;
 
 export function layoutSequence(diagram: Sequence, { measure }: { measure: number }): Scene {
   const actors = diagram.actors.map((actor) => ({ actor, words: label(actor, measure * 0.8), x: 0 }));
@@ -29,8 +31,23 @@ export function layoutSequence(diagram: Sequence, { measure }: { measure: number
   actors.forEach((actor, i) => (actor.x = x += gaps[i]));
   const loops = messages.filter(({ low, high }) => low === high && low === actors.length - 1).map(({ size }) => size + LOOP + 10);
   const content = x - MARGIN + Math.max(actors.at(-1)!.words.width / 2, ...loops);
+  // Cases that follow each other are framed to one width.
+  const frames = diagram.cases.map((text, index) => {
+    const own = messages.filter(({ when }) => when === index);
+    const lines = wrap(text, TYPE.body, "bold", measure * 1.4);
+    const left = Math.min(...own.map(({ low }) => actors[low].x)) - CASE_PAD;
+    const reach = own.map(({ low, high, size }) => (low === high ? actors[low].x + LOOP + 8 + size : actors[high].x) + CASE_PAD);
+    return { lines, left, right: Math.max(left + widest(lines, TYPE.body, "bold") + 32, ...reach), first: messages.indexOf(own[0]), last: messages.indexOf(own.at(-1)!), top: 0 };
+  });
+  frames.forEach((frame, i) => {
+    const before = frames[i - 1];
+    if (!before || before.last + 1 !== frame.first) return;
+    const together = frames.slice(frames.findLastIndex((other, j) => j <= i && (j === 0 || frames[j - 1].last + 1 !== other.first)), i + 1);
+    const [left, right] = [Math.min(...together.map((other) => other.left)), Math.max(...together.map((other) => other.right))];
+    for (const other of together) [other.left, other.right] = [left, right];
+  });
   const width = Math.ceil(
-    Math.max(content, widest(wrap(diagram.title, TYPE.title, "bold", content), TYPE.title, "bold"), widest(wrap(diagram.lead, TYPE.body, "medium", content), TYPE.body, "medium")),
+    Math.max(content, ...frames.map(({ right }) => right - MARGIN), widest(wrap(diagram.title, TYPE.title, "bold", content), TYPE.title, "bold"), widest(wrap(diagram.lead, TYPE.body, "medium", content), TYPE.body, "medium")),
   );
 
   const shapes: Shape[] = [];
@@ -45,7 +62,21 @@ export function layoutSequence(diagram: Sequence, { measure }: { measure: number
   const body: Shape[] = [];
   /** Where words sit, so the lifelines can stop on either side of them. */
   const words: { left: number; right: number; top: number; bottom: number }[] = [];
-  messages.forEach(({ from, to, lines, size, role, dashed }, i) => {
+  messages.forEach(({ from, to, lines, size, role, dashed, when }, i) => {
+    const frame = frames[when];
+    if (frame?.first === i) {
+      frame.top = y += 14;
+      const label = { left: frame.left + 14, right: frame.left + 14 + widest(frame.lines, TYPE.body, "bold"), top: y + 8 };
+      y = setLines(body, frame.lines, label.left, label.top, { size: TYPE.body, leading: LEADING, weight: "bold", tone: "sub" });
+      words.push({ ...label, bottom: y });
+    }
+    draw({ from, to, lines, size, role, dashed }, i);
+    if (frame?.last === i) {
+      y += 14;
+      shapes.push({ type: "frame", key: `case${when}`, x: frame.left, y: frame.top, width: frame.right - frame.left, height: y - frame.top });
+    }
+  });
+  function draw({ from, to, lines, size, role, dashed }: Pick<(typeof messages)[number], "from" | "to" | "lines" | "size" | "role" | "dashed">, i: number) {
     const tone = role === "mute" || role === "base" ? "ink" : role;
     const a = actors[from].x;
     const b = actors[to].x;
@@ -71,7 +102,7 @@ export function layoutSequence(diagram: Sequence, { measure }: { measure: number
       { type: "head", key: `message${i}`, at: [b - TIP * forward, y], to: forward > 0 ? "right" : "left", role },
     );
     y += 6;
-  });
+  }
   const bottom = y + 14;
 
   for (const { actor, words: text, x: at } of actors) {

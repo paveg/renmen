@@ -555,12 +555,8 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
     lanes.forEach((lane, i) => {
       const at = mainAt(lane.main, i);
       const { panel } = flow.sections[index].lanes[i];
-      const height = headingHeight(lane.heading);
       if (panel && down) shapes.push({ type: "panel", x: MARGIN - 10, y: at - 10, width: width + 20, height: lane.size + 20 });
       if (panel && !down) shapes.push({ type: "panel", x: at - 10, y: y - 8, width: lane.size + 20, height: nodesTop - y + section.cross + 18 });
-      const top = down ? at + (lane.size - height) / 2 : y;
-      const next = setLines(shapes, lane.heading.title, down ? MARGIN : at, top, { size: TYPE.heading, leading: HEADING_LEADING, weight: "bold", tone: "ink" });
-      setLines(shapes, lane.heading.sub, down ? MARGIN : at, next, { size: TYPE.body, leading: LABEL_LEADING, tone: "sub" });
     });
 
     zones.forEach(({ first, last, before, after, low, high }, i) => {
@@ -573,6 +569,14 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
       const { zones: labels } = flow.sections[index];
       const line = labelLines(labels[i], "bold");
       setLines(shapes, line, frame.x + 16, frame.y + 9, { size: TYPE.body, leading: LABEL_LEADING, weight: "bold", tone: "sub" });
+    });
+
+    // Over the frames, which are filled.
+    lanes.forEach(({ main, size, heading }, i) => {
+      const at = mainAt(main, i);
+      const [x, top] = down ? [MARGIN, at + (size - headingHeight(heading)) / 2] : [at, y];
+      const next = setLines(shapes, heading.title, x, top, { size: TYPE.heading, leading: HEADING_LEADING, weight: "bold", tone: "ink" });
+      setLines(shapes, heading.sub, x, next, { size: TYPE.body, leading: LABEL_LEADING, tone: "sub" });
     });
 
     for (const { lane, label: text, first, last, before, after } of section.groups) {

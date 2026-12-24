@@ -57,6 +57,9 @@ export function randomSequence(seed: number): string {
   const count = int(1, 5);
   const out = ["title 順に届く", ...(next() < 0.2 ? ["lead `GET /api/v1/organizations/{org}/repositories/{repo}/pulls`"] : [])];
   for (let i = 0; i < count; i++) out.push(`actor a${i} ${pick(TITLES)}${pick(ROLES)}`);
-  for (let i = 0, size = int(1, 10); i < size; i++) out.push(`msg a${int(0, count - 1)} -> a${int(0, count - 1)}${pick(ROLES)}${next() < 0.3 ? " ~" : ""} : ${pick([...TITLES, ...SUBS.slice(1)])}`);
+  for (let i = 0, size = int(1, 10); i < size; i++) {
+    if (next() < 0.2) out.push(`when ${pick(["", "期限切れ・使用済み", "the token is still valid and has not been used", "一\\n二"])}`);
+    out.push(`msg a${int(0, count - 1)} -> a${int(0, count - 1)}${pick(ROLES)}${next() < 0.3 ? " ~" : ""} : ${pick([...TITLES, ...SUBS.slice(1)])}`);
+  }
   return out.join("\n");
 }

@@ -1,0 +1,15 @@
+title A magic link signs you in once, within 15 minutes
+actor web Browser
+actor api API
+actor db Postgres [store]
+actor mail Resend @ext
+msg web -> api : `POST /auth/link`
+msg api -> db : store a one-time token
+msg api -> mail : send the link
+msg web -> api : `GET /auth/verify?token=…` @main
+when the token is valid
+msg api -> db : delete it
+msg api -> web : `session` cookie @ok ~
+when expired or used
+msg api -> web : `410 Gone` @bad ~
+msg web -> web : offer a new link

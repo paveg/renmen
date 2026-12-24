@@ -8,15 +8,15 @@ description: >-
 
 Write a `.renmen` file, render it, look at the PNG, and fix the text until it reads well. renmen decides sizes, positions, line breaks, colors and fonts; you decide what the diagram says.
 
-If `renmen` is not on PATH, write the file, say that it was not rendered, and point to https://github.com/paveg/renmen. Do not install it unasked.
+The plugin puts `renmen` on the PATH of the Bash tool. If it is not there, write the file, say that it was not rendered, and point to https://github.com/paveg/renmen. Do not install it unasked.
 
 ## Workflow
 
 1. **Find the claim.** Finish the sentence "this diagram shows that …" and make it the `title`. If you cannot, the reader needs prose or a table instead.
 2. **Get the facts.** For a real system, read the code, config or docs first and use the real names of components, events and endpoints. Never invent one.
-3. **Pick the kind.** Stages, structure, fan-in and fan-out: a flow. System architecture: a flow with one lane per layer, a `zone` around the layers inside a boundary (a VPC, a cluster, your own system), and a `group` around nodes inside one machine or service. A loop: two rows of nodes, joined within the end lanes. Who calls whom, in what order: a sequence.
+3. **Pick the kind.** Stages, structure, fan-in and fan-out: a flow. System architecture: a flow with one lane per layer, a `zone` around the layers inside a boundary (a VPC, a cluster, your own system), and a `group` around nodes inside one machine or service. A loop: two rows of nodes, joined within the end lanes. Who calls whom, in what order: a sequence, with `when` around the messages of each outcome.
 4. **Read the syntax:** `renmen syntax`.
-5. **Write and render:** `renmen diagram.renmen --fit <width of the page's text column in px>` (768 if unknown). An error names the line.
+5. **Write and render:** `renmen diagram.renmen --fit <width of the page's text column in px>` (768 if unknown). It lists every mistake with its line, or writes the files and prints the size they are shown at. Aim for text of 13 px or more first, and then for a height under about 1.3 times the column. Text shrinks when the diagram is wider than the column, so take nodes out of the fullest lane or shorten its words. To compare variants without writing files, add `--check`.
 6. **Read the PNG**, fix the text, and render again. Finish only after reading the PNG of the final file.
 
 ## What makes it good
@@ -36,6 +36,7 @@ If `renmen` is not on PATH, write the file, say that it was not rendered, and po
 | boxes crowded with text | move explanations out with `\|\|`, which works with `--direction right` |
 | a diagram much taller than wide | put the next step in the same lane instead of a new one; past 4 decisions, draw two diagrams |
 | lines crossing | reorder the nodes within a lane, or move one to another lane |
+| an arrow running back past everything | put the node it leaves near the node it returns to, or drop it if the title does not need it |
 | a tangle around one node | give the edges one role so they join, or drop the minor ones |
 | a label breaking badly | shorten it; `\n` only as a last resort |
 

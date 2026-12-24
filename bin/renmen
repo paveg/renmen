@@ -1,0 +1,8 @@
+#!/usr/bin/env node
+// The command as the Claude Code plugin ships it, run from source: a plugin is installed without a build.
+const [major, minor] = process.versions.node.split(".").map(Number);
+if (major < 22 || (major === 22 && minor < 18)) {
+  console.error(`renmen: needs Node.js 22.18 or later, not ${process.versions.node}`);
+  process.exit(1);
+}
+await import("../src/cli.ts");

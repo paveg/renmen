@@ -1,9 +1,21 @@
 {
   "name": "renmen",
   "version": "0.1.0",
-  "private": true,
   "description": "Text to diagrams for Japanese and English docs, as self-contained SVG and PNG without a browser",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paveg/renmen.git"
+  },
+  "keywords": [
+    "diagram",
+    "flowchart",
+    "sequence-diagram",
+    "architecture-diagram",
+    "svg",
+    "japanese",
+    "claude-code"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -25,7 +37,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "check": "tsc --noEmit",
-    "test": "node --test \"test/*.test.ts\""
+    "test": "node --test \"test/*.test.ts\"",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "@resvg/resvg-wasm": "^2.6.2",

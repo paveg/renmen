@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { compose, parse, renderSvg } from "../src/index.ts";
 import { ROLES } from "../src/theme.ts";
 
@@ -20,6 +21,12 @@ test("the committed images are what their sources draw", async () => {
     const name = file.replace(".renmen", "");
     assert.equal(read(`docs/images/${name}.svg`), (await renderSvg(read(`examples/${file}`))).svg, `run: node src/cli.ts examples/${file} --format svg -o docs/images/${name}`);
   }
+  const { svg } = await renderSvg(read("examples/upload.renmen"), { style: "rough" });
+  assert.equal(read("docs/images/upload-rough.svg"), svg, "run: node src/cli.ts examples/upload.renmen --style rough --format svg -o docs/images/upload-rough");
+});
+
+test("the README opens with the text of the diagram it shows", () => {
+  assert.ok(read("README.md").includes(read("examples/upload.renmen")));
 });
 
 test("the syntax lists every role, and the CLI prints it", () => {
@@ -28,6 +35,12 @@ test("the syntax lists every role, and the CLI prints it", () => {
   assert.equal(run.stdout, syntax);
 });
 
-test("the plugin and the package carry one version", () => {
-  assert.equal(JSON.parse(read(".claude-plugin/plugin.json")).version, JSON.parse(read("package.json")).version);
+test("the plugin states no version, so that each commit reaches those who installed it", () => {
+  const plugin = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8"));
+  assert.equal(plugin.version, undefined);
+});
+
+test("the plugin's command runs from source", () => {
+  const run = spawnSync(fileURLToPath(new URL("../bin/renmen", import.meta.url)), ["syntax"], { encoding: "utf8" });
+  assert.match(run.stdout, /^# renmen syntax/);
 });

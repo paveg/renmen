@@ -6,7 +6,7 @@ import { compose, KEY_PLACES, parse, pngOf, STYLES, svgOf, type Direction, type 
 const HELP = `usage: renmen <file.renmen> [options]
        renmen syntax
 
-Draw a text file as an SVG, and as a PNG to look at. Prints the files it writes.
+Draw a text file as an SVG, and as a PNG to look at. Prints the files it writes, and the size they are shown at on stderr.
 "renmen syntax" prints how to write one.
 
   -o, --output <path>    output path without its extension (default: next to the input)
@@ -17,11 +17,11 @@ Draw a text file as an SVG, and as a PNG to look at. Prints the files it writes.
       --legend <place>   auto or below (default auto: inside a loop that has room, else below)
       --mode <name>      light or dark, for the PNG (default light; the SVG follows the viewer)
       --scale <n>        PNG pixels per px (default 2)
-      --check            read and lay out only; write nothing
+      --check            write nothing; print the size it would be shown at
   -h, --help
 
 A file can set its own style and legend; these options win over it.
-A mistake in the file stops it with the line number and exit code 1. Text that would be too
+Mistakes in the file are all listed with their line numbers, with exit code 1. Text that would be too
 small to read at --fit is a warning.`;
 
 function fail(message: string): never {
@@ -84,8 +84,11 @@ try {
   const diagram = parse(readFileSync(input, "utf8"));
   const composition = compose(diagram, options);
   for (const warning of composition.warnings) console.error(`renmen: warning: ${warning}`);
+  const { scene, smallest } = composition;
+  const shown = Math.min(1, options.fit / scene.width);
+  const size = `${Math.round(scene.width * shown)} x ${Math.round(scene.height * shown)} px with text from ${smallest.toFixed(1)} px, in a column ${options.fit} px wide`;
   if (values.check) {
-    console.log(`${input}: ok`);
+    console.log(`${input}: ok, ${size}`);
   } else {
     const output = values.output ?? input.replace(/\.renmen$/, "");
     for (const format of new Set(formats)) {
@@ -93,7 +96,9 @@ try {
       writeFileSync(`${output}.${format}`, data);
       console.log(`${output}.${format}`);
     }
+    console.error(`renmen: ${size}`);
   }
 } catch (error) {
-  fail(`${input}: ${(error as Error).message}`);
+  const [first, ...rest] = (error as Error).message.split("\n");
+  fail([`${input}: ${first}`, ...rest.map((line) => `renmen: ${input}: ${line}`)].join("\n"));
 }

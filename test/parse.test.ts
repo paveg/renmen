@@ -40,6 +40,7 @@ for (const [name, source, message] of [
   ["edges across sections", "section 一\nlane\n a A\nsection 二\nlane\n b B\nedge a -> b", /^line 7: .*different sections/],
   ["an empty lane", "lane\nlane\n a A", /^line 1: this lane has no nodes/],
   ["a zone with no lanes", "zone A\nzone B\nlane\n a A", /^line 2: the zone above has no lanes/],
+  ["a case with no messages", "actor a A\nwhen x\nwhen y\nmsg a -> a : b", /^line 2: this case has no messages/],
   ["an empty file", "title x", /nothing to draw/],
 ] as const) {
   test(`rejects ${name}`, () => assert.throws(() => parse(source), { message }));
@@ -56,4 +57,19 @@ test("reads a file with a byte order mark, tabs, and letters typed apart from th
 test("names the line of a character no font has", () => {
   assert.throws(() => compose(parse("# 🎉\nlane\n a 完了 🎉")), { message: /^line 3: the font has no glyph for "🎉" \(U\+1F389\)/ });
   assert.doesNotThrow(() => compose(parse("lane\n a 1 ≤ 2 ❶ ㎥ 剝")));
+});
+
+test("lists every problem of a file, but not those that follow from another", () => {
+  const source = "lane\n a A @blue\n b B [cloud]\nlaen 処理\n c C\n d D\nedge a -> b\nedge c -> d\nedge b -> nope\nlane\n e E\nedge e -> f";
+  assert.throws(() => parse(source), (error: Error) => {
+    assert.deepEqual(error.message.split("\n").map((line) => /^line \d+/.exec(line)![0]), ["line 2", "line 3", "line 4", "line 12"]);
+    return true;
+  });
+});
+
+test("chains edges, unless they have a label", () => {
+  const flow = parse("lane\n a A\n b B\nlane\n c C\nlane\n d D\nedge a b -> c -> d @main");
+  assert.ok(flow.kind === "flow");
+  assert.deepEqual(flow.sections[0].edges.map((e) => e.from.id + e.to.id + e.role), ["acmain", "bcmain", "cdmain"]);
+  assert.throws(() => parse("lane\n a A\n b B\n c C\nedge a -> b -> c : x"), /line 5: a label needs an edge of its own/);
 });

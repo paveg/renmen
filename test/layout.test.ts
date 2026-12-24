@@ -74,6 +74,13 @@ function checkCommon(scene: Scene, name: string) {
   }
   nodes.forEach((a, i) => nodes.slice(i + 1).forEach((b) => assert.ok(!hits(a, b), `${name}: ${a.what} overlaps ${b.what}`)));
   texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => assert.ok(!hits(a, b), `${name}: "${a.what}" overlaps "${b.what}"`)));
+  // What is filled hides what was drawn before it.
+  scene.shapes.forEach((shape, i) => {
+    if (shape.type !== "frame" && shape.type !== "panel" && shape.type !== "box") return;
+    const area: Rect = { left: shape.x, right: shape.x + shape.width, top: shape.y, bottom: shape.y + shape.height, what: shape.type };
+    const earlier = scene.shapes.slice(0, i).filter(({ type }) => type === "text").length;
+    for (const text of texts.slice(0, earlier)) assert.ok(!hits(area, text), `${name}: a ${shape.type} hides "${text.what}"`);
+  });
   for (const node of nodes) for (const text of texts) assert.ok(!hits(node, text) || holds(node, text), `${name}: "${text.what}" sticks out of ${node.what}`);
   for (const node of nodes) for (const text of texts.filter((t) => hits(node, t))) {
     for (const [x, y] of [[text.left, text.top], [text.right, text.top], [text.left, text.bottom], [text.right, text.bottom]]) {
@@ -122,6 +129,15 @@ test("sequence: nothing overlaps, and lifelines stop at words", () => {
     checkCommon(scene, `seed ${seed}`);
     for (const line of lines(scene, true)) for (const text of words(scene)) assert.ok(!hits(line, text), `seed ${seed}: lifeline ${line.what} crosses "${text.what}"`);
   });
+});
+
+test("a case frames its own messages, and the next one is as wide", () => {
+  const { scene } = compose(parse("actor a A\nactor b B\nactor c C\nmsg a -> b : 前\nwhen 有効\nmsg b -> c : 消す\nmsg b -> a : 返す\nwhen 期限切れ\nmsg b -> a : 断る\nwhen\nmsg a -> a : 後"));
+  const [first, second, ...rest] = frames(scene);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([first.left, first.right], [second.left, second.right]);
+  const inside = (frame: Rect) => words(scene).filter((text) => holds(frame, text)).map(({ what }) => what);
+  assert.deepEqual([inside(first), inside(second)], [["有効", "消す", "返す"], ["期限切れ", "断る"]]);
 });
 
 test("a zone frames its own lanes and no others", () => {

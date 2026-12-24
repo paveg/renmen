@@ -21,7 +21,8 @@ One statement per line. A line that starts with `#` is a comment. A file holds o
       id label || explanation  the same, set above or below the box when lanes run
                                across the page and that side is free
       group label              a boundary around the nodes that follow in that lane; a bare group ends it
-    edge a b -> c d : label    a line from each on the left to each on the right
+    edge a b -> c d : label    a line from each on the left to each on the right;
+                               without a label they chain: edge a -> b -> c
     zone label                 a boundary around the lanes that follow; a bare zone ends it
     section heading            a separate flow below, with its own lanes
     legend text @role          an entry in the key
@@ -49,6 +50,8 @@ edge queue retry -> pay
 
     actor id label | explanation   a participant, left to right
     msg a -> b : text              a message, top to bottom; a -> a is a step within one actor
+    when condition                 a frame around the messages that follow, which happen only then;
+                                   the next `when` is another case, and a bare one ends it
 
 ```renmen
 title The page updates before the server answers
@@ -56,7 +59,10 @@ actor ui Page | React
 actor api API | Hono @ext
 msg ui -> ui : update the list @main
 msg ui -> api : `POST /todos`
+when saved
 msg api -> ui : `201 Created` @ok ~
+when the title is empty
+msg api -> ui : `422`, undo the change @bad ~
 ```
 
 ## Marks

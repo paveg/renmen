@@ -4,7 +4,7 @@ import { parse, ParseError, type Diagram } from "./parse.ts";
 import { toPng } from "./png.ts";
 import type { Scene } from "./scene.ts";
 import { charsByFace, toSvg } from "./svg.ts";
-import { MissingGlyph, plain, setIn } from "./text.ts";
+import { drawable, MissingGlyph, plain, setIn } from "./text.ts";
 import { TYPE, type KeyPlace, type Mode, type Style } from "./theme.ts";
 
 export { parse, ParseError, type Diagram } from "./parse.ts";
@@ -37,8 +37,11 @@ export function compose(diagram: Diagram, options: LayoutOptions = {}): Composit
     return setIn(options.style ?? diagram.settings.style ?? "sketch", () => composed(diagram, options));
   } catch (error) {
     if (!(error instanceof MissingGlyph)) throw error;
-    const line = diagram.source.findIndex((text) => !text.trimStart().startsWith("#") && text.includes(error.char));
-    throw new ParseError(line + 1, error.message);
+    throw new ParseError(
+      diagram.source.flatMap((text, i) =>
+        text.trimStart().startsWith("#") ? [] : [...new Set(text)].filter((char) => !drawable(char)).map((char) => ({ line: i + 1, message: new MissingGlyph(char).message })),
+      ),
+    );
   }
 }
 

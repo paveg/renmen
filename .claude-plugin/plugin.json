@@ -1,6 +1,5 @@
 {
   "name": "renmen",
-  "version": "0.1.0",
   "description": "Draw diagrams for docs and blog posts from a few lines of text, in Japanese or English",
   "author": { "name": "paveg", "url": "https://github.com/paveg" },
   "repository": "https://github.com/paveg/renmen",

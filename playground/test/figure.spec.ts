@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import type { Page } from "@playwright/test";
 import { renderSvg } from "../../src/index.ts";
-import { downloaded, drawn, editor, example, expect, redraw, test } from "./fixtures.ts";
+import { downloaded, drawn, editor, example, expect, figure, redraw, test } from "./fixtures.ts";
 
 const NAMES = readdirSync(new URL("../../examples", import.meta.url)).map((file) => file.replace(".renmen", ""));
 const FONT = /(?<=data:font\/woff2;base64,)[^)]+/g;
@@ -26,7 +26,7 @@ test("draws what the CLI draws", async ({ page, browserName }) => {
   await drawn(page);
   const names = browserName === "chromium" ? NAMES : ["upload.ja", "signin.ja", "cloud"];
   for (const style of ["rough", "sketch"] as const) {
-    await redraw(page, () => page.getByRole("radio", { name: style }).click());
+    await redraw(page, () => page.locator(`input[name=style][value=${style}]`).click());
     for (const name of names) {
       await redraw(page, () => editor(page).fill(example(name)));
       const [mine, { svg }] = [await downloaded(page), await renderSvg(example(name), { style, background: true })];
@@ -58,26 +58,33 @@ test("a downloaded SVG draws alone in someone else's page", async ({ page, conte
   }
 });
 
-test("shows an example at once, and the figure of the text once the letter shapes are here", async ({ page, context }) => {
+test("draws with the device's letters until the hand-drawn ones are here", async ({ page, context }) => {
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
-  await context.route("**/fonts/*", async (route) => {
+  await context.route("**/*.common.gz", async (route) => {
     await held;
     await route.continue();
   });
-  await page.goto("");
-  await expect(page.getByText("例の図です。")).toBeVisible();
+  await page.goto("ja/");
+  await expect(page.getByText("描く準備をしています")).toBeVisible();
   await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(figure(page)).toHaveAttribute("src", "../first.ja.svg");
   const before = await size(page);
-  expect(before).toEqual({ width: 740, height: 268 });
+  expect(before.width / before.height).toBeCloseTo(740 / 268, 1);
+  await editor(page).fill(example("upload.ja").replace("アプリ", "画面"));
+  await expect(page.getByText("端末の文字で表示しています")).toBeVisible();
+  await expect(figure(page)).toHaveAttribute("src", /^blob:/);
+  await expect(page.getByText("SVG をダウンロード")).not.toHaveAttribute("href");
+  const draft = await size(page);
   release();
   await drawn(page);
   await expect(page.getByRole("progressbar")).toBeHidden();
-  expect(await size(page)).toEqual(before);
+  expect(await size(page)).toEqual(draft);
+  expect((await downloaded(page)).match(FONT)!.length).toBeGreaterThan(1);
 });
 
 const size = (page: Page) =>
-  page.getByRole("img").evaluate(async (image: HTMLImageElement) => {
+  figure(page).evaluate(async (image: HTMLImageElement) => {
     await image.decode();
     return { width: image.width, height: image.height };
   });

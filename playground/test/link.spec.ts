@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { downloaded, drawn, editor, example, expect, figure, linkTo, redraw, SITE, test } from "./fixtures.ts";
+import { button, downloaded, drawn, editor, example, expect, figure, linkTo, redraw, SITE, test } from "./fixtures.ts";
 
 test("a shared link brings back the text and the style", async ({ page, context, browserName }) => {
   if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -7,12 +7,13 @@ test("a shared link brings back the text and the style", async ({ page, context,
   await drawn(page);
   const text = 'title 共有「図」 & <b>\nlane\n a 表 | `A→B`\n';
   await redraw(page, () => editor(page).fill(text));
-  const share = page.getByRole("button", { name: "共有リンクをコピー" });
+  const share = button(page, "Copy link");
   await share.click();
-  await expect(page.getByText(/^コピー/)).toBeVisible();
-  expect(page.url()).toBe(linkTo(text));
+  await expect.poll(() => page.url()).toBe(linkTo(text));
+  if (browserName === "chromium") await expect(button(page, "Copied")).toBeVisible();
   if (browserName === "chromium") expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(linkTo(text));
-  await redraw(page, () => page.getByRole("radio", { name: "rough" }).click());
+  await redraw(page, () => page.getByRole("radio", { name: "Rough" }).click());
+  await expect(share).toBeVisible();
   await share.click();
   await expect.poll(() => page.url()).toBe(linkTo(text, "rough"));
 
@@ -20,16 +21,16 @@ test("a shared link brings back the text and the style", async ({ page, context,
   await other.goto(page.url());
   await drawn(other);
   await expect(editor(other)).toHaveValue(text);
-  await expect(other.getByRole("radio", { name: "rough" })).toBeChecked();
+  await expect(other.getByRole("radio", { name: "Rough" })).toBeChecked();
   await expect(figure(other)).toHaveAttribute("alt", "共有「図」 & <b>");
 });
 
 test("when the clipboard refuses, the address holds the link", async ({ page }) => {
   await page.addInitScript(() => (navigator.clipboard.writeText = () => Promise.reject(new Error("no"))));
   await page.goto("");
-  await page.getByRole("button", { name: "共有リンクをコピー" }).click();
-  await expect(page.getByText("アドレス欄のリンクを使ってください。")).toBeVisible();
-  expect(page.url()).toBe(linkTo(example("upload.ja")));
+  await button(page, "Copy link").click();
+  await expect(page.getByText("The link is in the address bar.")).toBeVisible();
+  expect(page.url()).toBe(linkTo(example("upload")));
 });
 
 test("a link does not pass the example off as its figure", async ({ page, context }) => {
@@ -37,7 +38,7 @@ test("a link does not pass the example off as its figure", async ({ page, contex
   await page.goto(linkTo("title 別の図\nlane\n a 表"));
   await expect(editor(page)).toHaveValue(/別の図/);
   await expect(figure(page)).toBeHidden();
-  await expect(page.getByText("SVG をダウンロード")).not.toHaveAttribute("href");
+  await expect(page.getByText("Download SVG")).not.toHaveAttribute("href");
 });
 
 test("opening a link draws its text once", async ({ page }) => {
@@ -50,7 +51,7 @@ test("opening a link draws its text once", async ({ page }) => {
       post.call(this, message);
     };
   });
-  await page.goto(linkTo("title 別の図\nlane\n a 表"));
+  await page.goto(linkTo("title Another\nlane\n a B"));
   await drawn(page);
   await page.clock.runFor(1_000);
   await expect(page.locator("html")).toHaveAttribute("data-drawings", "1");
@@ -62,14 +63,15 @@ test("a link opened in the page can be undone", async ({ page, browserName }) =>
   await redraw(page, () => editor(page).fill("title 自分の図\nlane\n a 表"));
   await page.evaluate((url) => location.assign(url), linkTo("title 届いた図\nlane\n a 表", "rough"));
   await expect(figure(page)).toHaveAttribute("alt", "届いた図");
-  await expect(page.getByRole("radio", { name: "rough" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Rough" })).toBeChecked();
   // WebKit without a window runs separate edits together into one step of undo, on any page.
   if (browserName === "webkit") return;
   await editor(page).press("ControlOrMeta+z");
   await expect(editor(page)).toHaveValue(/自分の図/);
 });
 
-const skeleton = (page: Page) => page.evaluate(() => [...document.querySelectorAll("*:not(#warnings > li)")].map(({ tagName, attributes }) => `${tagName} ${[...attributes].map(({ name }) => name).sort().join(" ")}`));
+const skeleton = (page: Page) => page.evaluate(() => [...document.querySelectorAll("*:not(#warnings *, #ink *, #zoom)")].map(({ tagName, attributes }) => `${tagName} ${[...attributes].map(({ name }) => name).sort().join(" ")}`));
+const inInk = (page: Page) => page.evaluate(() => [...new Set([...document.querySelectorAll("#ink *")].map(({ tagName, attributes }) => [tagName, ...[...attributes].map(({ name }) => name)].join(" ")))].sort());
 
 const HOSTILE = [
   "<script>window.pwned=1</script>",
@@ -92,6 +94,7 @@ test("markup in a shared text stays text", async ({ page }) => {
     await drawn(page);
     await expect(figure(page)).toHaveAttribute("alt", text);
     expect(await skeleton(page), HOSTILE[i]).toEqual(clean);
+    expect(await inInk(page), HOSTILE[i]).toEqual(["DIV class", "SPAN class"]);
     const parsed = await page.evaluate((svg) => {
       const { documentElement: root } = new DOMParser().parseFromString(svg, "image/svg+xml");
       const all = [root, ...root.querySelectorAll("*")];
@@ -105,10 +108,17 @@ test("markup in a shared text stays text", async ({ page }) => {
 });
 
 test("markup in a mistake stays text", async ({ page }) => {
+  await page.goto("");
+  await drawn(page);
+  const active = page.locator("script, iframe, img, [onerror], [onload]");
+  const clean = await active.count();
+  await page.goto("about:blank");
   await page.goto(linkTo(HOSTILE.join("\n")));
   await expect(page.getByRole("button", { name: /^line \d/ })).toHaveCount(HOSTILE.length);
   await expect(page.getByRole("button", { name: /<script>window.pwned=1/ }).first()).toBeVisible();
-  await expect(page.locator("script, iframe, img, [onerror], [onload]")).toHaveCount(2);
+  await expect(page.getByText("Fix the marked lines to see the diagram.")).toBeVisible();
+  await expect(active).toHaveCount(clean);
+  expect(await inInk(page)).toEqual(["DIV class", "SPAN class"]);
   expect(await page.evaluate(() => "pwned" in window)).toBe(false);
 });
 
@@ -124,10 +134,10 @@ for (const [what, hash] of Object.entries({
 })) {
   test(`a link with ${what} is refused, and the example is drawn`, async ({ page }) => {
     await page.goto(`${SITE}#${hash}`);
-    await expect(page.getByRole("alert")).toHaveText(/^このリンクのテキストは読めませんでした。/);
+    await expect(page.getByRole("alert")).toHaveText(/^The text in this link could not be read\./);
     await drawn(page);
-    await expect(editor(page)).toHaveValue(example("upload.ja"));
-    await expect(figure(page)).toHaveAttribute("alt", "変換が遅れても、アップロードは待たせない");
+    await expect(editor(page)).toHaveValue(example("upload"));
+    await expect(figure(page)).toHaveAttribute("alt", "Uploads never wait for conversion");
   });
 }
 
@@ -138,7 +148,9 @@ test("fetches only the faces in use, and tells nobody the text", async ({ page, 
   await drawn(page);
   expect(faces()).toEqual(["ShantellSans", "ShantellSans"]);
   await redraw(page, () => editor(page).fill("title 秘密の計画\nlane\n a 表 | `code`"));
-  expect(faces()).toEqual(["KiwiMaru", "MPLUS1Code", "ShantellSans", "ShantellSans"]);
+  expect(faces()).toEqual(["KiwiMaru", "KiwiMaru", "MPLUS1Code", "ShantellSans", "ShantellSans"]);
+  await redraw(page, () => editor(page).fill("title 秘密の齟齬\nlane\n a 表 | `code`"));
+  expect(faces()).toEqual(["KiwiMaru", "KiwiMaru", "KiwiMaru", "MPLUS1Code", "ShantellSans", "ShantellSans"]);
   const sent = requests.map((url) => decodeURIComponent(url.split("#")[0])).join("\n");
   expect(sent).not.toMatch(/secret|private|秘密/i);
   expect(sent).not.toContain("?");

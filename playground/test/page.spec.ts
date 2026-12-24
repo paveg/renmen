@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { drawn, editor, expect, figure, redraw, SITE, test } from "./fixtures.ts";
+import { button, drawn, editor, expect, figure, redraw, SITE, test } from "./fixtures.ts";
 
 /** Playwright's own screenshot of the page adds a style, which the CSP refuses in WebKit. */
 const behind = (page: Page) =>
@@ -7,7 +7,8 @@ const behind = (page: Page) =>
     await image.decode();
     const canvas = new OffscreenCanvas(9, 9).getContext("2d")!;
     canvas.drawImage(image, 0, 0);
-    return [...canvas.getImageData(4, 4, 1, 1).data];
+    if (canvas.getImageData(4, 4, 1, 1).data[3] > 0) throw new Error("the figure covers the paper");
+    return getComputedStyle(image.parentElement!).backgroundColor;
   });
 
 test("every control can be reached and used from the keyboard", async ({ page, browserName }) => {
@@ -19,12 +20,15 @@ test("every control can be reached and used from the keyboard", async ({ page, b
   const reach = async (name: string) => {
     for (let i = 0; i < 20 && (await focused()) !== name; i++) await page.keyboard.press(tab);
     expect(await focused()).toBe(name);
-    const { outlineStyle } = await page.evaluate(() => getComputedStyle(document.activeElement!));
+    const { outlineStyle } = await page.evaluate(() => {
+      const focus = document.activeElement!;
+      return getComputedStyle(focus.id === "source" ? focus.closest(".editor")! : focus.matches("input") ? focus.nextElementSibling! : focus);
+    });
     expect(outlineStyle, `focus shows on ${name}`).not.toBe("none");
   };
+  await reach("Syntax");
   await reach("GitHub");
-  await reach("構文（英語）");
-  await reach("examples");
+  await reach("language");
   await reach("source");
   await redraw(page, async () => {
     await page.keyboard.press("ControlOrMeta+a");
@@ -35,36 +39,41 @@ test("every control can be reached and used from the keyboard", async ({ page, b
     await expect(mistake).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(editor(page)).toBeFocused();
-    for (const _ of "edge a -> b") await page.keyboard.press("Backspace");
+    for (const _ of "\nedge a -> b") await page.keyboard.press("Backspace");
   });
+  await reach("role");
+  await redraw(page, () => page.keyboard.press("ArrowRight"));
+  await expect(editor(page)).toHaveValue(/ a 表 @main/);
+  await reach("figure");
   await reach("style");
   await redraw(page, () => page.keyboard.press("ArrowRight"));
-  await expect(page.getByRole("radio", { name: "rough" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Rough" })).toBeChecked();
   await reach("mode");
   await redraw(page, () => page.keyboard.press("ArrowRight"));
-  await expect(page.getByRole("radio", { name: "ダーク" })).toBeChecked();
-  await reach("figure");
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await reach("share");
   await reach("download");
   const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
   expect(download.suggestedFilename()).toBe("renmen.svg");
-  await reach("share");
+  for (const name of ["Image upload", "Copy", "README", "Font and library licenses"]) await reach(name);
+  await button(page, "Copy link").focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => page.url()).toContain("#style=rough&text=");
-  await reach("使い方");
-  await reach("フォントとライブラリのライセンス");
 });
 
 test("follows the viewer's light or dark, until one is picked", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("");
   await drawn(page);
-  const body = page.locator("body");
-  await expect(page.getByRole("radio", { name: "ダーク" })).toBeChecked();
+  const [body, paper] = [page.locator("body"), page.locator(".paper")];
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await expect(body).toHaveCSS("background-color", "rgb(20, 20, 20)");
-  expect(await behind(page)).toEqual([20, 20, 20, 255]);
-  await redraw(page, () => page.getByRole("radio", { name: "ライト" }).click());
-  await expect(body).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  expect(await behind(page)).toEqual([255, 255, 255, 255]);
+  expect(await behind(page)).toBe("rgb(20, 20, 20)");
+  await redraw(page, () => page.getByRole("radio", { name: "Light" }).click());
+  await expect(paper).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("#desk")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(body).toHaveCSS("background-color", "rgb(20, 20, 20)");
+  expect(await behind(page)).toBe("rgb(255, 255, 255)");
 });
 
 test("fits a phone: only the figure scrolls sideways", async ({ page }) => {
@@ -73,9 +82,12 @@ test("fits a phone: only the figure scrolls sideways", async ({ page }) => {
   await drawn(page);
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(await overflow()).toBe(0);
-  await redraw(page, () => page.getByRole("combobox", { name: "例" }).selectOption("cloud"));
+  await redraw(page, () => button(page, "Cloud network").click());
   expect(await overflow()).toBe(0);
-  const region = page.getByRole("group", { name: "図", exact: true });
+  const region = page.getByRole("group", { name: "Diagram", exact: true });
+  expect(await region.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)).toBe(0);
+  await button(page, "Full size").click();
+  await expect(region).toHaveAttribute("data-more", /right/);
   expect(await region.evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)).toBeGreaterThan(0);
   await editor(page).fill(`lane\n a A @${"long".repeat(30)}`);
   await expect(page.getByRole("button", { name: /^line 2/ })).toBeVisible();
@@ -85,8 +97,9 @@ test("fits a phone: only the figure scrolls sideways", async ({ page }) => {
 test("reads without JavaScript", async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false });
   await page.goto(SITE);
-  await expect(page.getByRole("heading", { name: "renmen" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "変換が遅れても、アップロードは待たせない" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "renmen draws it" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Uploads never wait for conversion" })).toBeVisible();
+  await expect(page.getByText("edge app -> api").first()).toBeVisible();
   await expect(page.locator("noscript")).toBeVisible();
   await expect(page.getByRole("progressbar")).toBeHidden();
   await expect(page.getByText("/plugin install renmen@renmen")).toBeVisible();

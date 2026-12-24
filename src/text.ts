@@ -1,5 +1,5 @@
-import { fontOf, type Face } from "./font.ts";
-import type { Style } from "./theme.ts";
+import { fontOf } from "./font.ts";
+import type { Face, Style } from "./theme.ts";
 
 /** A piece of text set in one script's face. */
 export interface Run {
@@ -29,9 +29,9 @@ function scriptOf({ text, code }: Char): Run["script"] {
   const has = (face: Face) => fontOf(face).advance(text) !== null;
   // The code face has Latin only; anything else in a code span is set like the text around it.
   if (code && has("code")) return "code";
-  if (style === "sketch") return "klee";
-  // Yomogi lacks some kanji.
-  return has("latin") ? "latin" : has("yomogi") ? "yomogi" : "klee";
+  // No face has every character, so the others stand in.
+  const order = style === "sketch" ? (["klee", "latin", "yomogi"] as const) : (["latin", "yomogi", "klee"] as const);
+  return order.find(has) ?? "klee";
 }
 
 // The package's entry also loads an HTML parser, which takes longer than drawing a diagram, so take the two files needed. Its version is pinned for this.
@@ -81,13 +81,22 @@ function trim(chars: Char[]): Char[] {
   return chars.slice(start, end);
 }
 
+/** A character that no bundled font can draw. */
+export class MissingGlyph extends Error {
+  readonly char: string;
+  constructor(char: string) {
+    super(`the font has no glyph for "${char}" (U+${char.codePointAt(0)!.toString(16).toUpperCase()})`);
+    this.char = char;
+  }
+}
+
 export function widthOf(line: Line, size: number, weight: Weight): number {
   let width = 0;
   for (const run of line) {
     const font = fontOf(faceOf(run, weight));
     for (const char of run.text) {
       const advance = font.advance(char);
-      if (advance === null) throw new Error(`the font has no glyph for "${char}" (U+${char.codePointAt(0)!.toString(16).toUpperCase()})`);
+      if (advance === null) throw new MissingGlyph(char);
       width += advance * sizeOf(run, size);
     }
   }
@@ -109,8 +118,10 @@ function phrases(chars: Char[]): Char[][] {
     const mayBreak = () => {
       if (before.code && char.code) return false;
       // The marks that matter are those that would end up on either side of the break.
-      const left = chars.slice(0, i).findLast((c) => !blank(c));
-      const right = chars.slice(i).find((c) => !blank(c));
+      let [l, r] = [i - 1, i];
+      while (l >= 0 && blank(chars[l])) l--;
+      while (r < chars.length && blank(chars[r])) r++;
+      const [left, right] = [chars[l], chars[r]];
       if (!left || !right || NOT_LAST.test(left.text) || NOT_FIRST.test(right.text)) return false;
       if (blank(before) || /[・、。]/.test(before.text)) return true;
       return starts.has(i) && !(/\w/.test(before.text) && /\w/.test(char.text));
@@ -131,7 +142,23 @@ export function wrap(source: string, size: number, weight: Weight, max: number):
     const count = units.length;
     if (count === 0) return [];
     const lineAt = (from: number, to: number) => trim(units.slice(from, to).flat());
-    const width = (from: number, to: number) => widthOf(toRuns(lineAt(from, to)), size, weight);
+    // Where each unit starts and ends in the paragraph set as one line, without the spaces around it.
+    const [starts, inks]: number[][] = [[], []];
+    let [at, ink] = [0, 0];
+    const flat = toRuns(units.flat()).flatMap((run) => [...run.text].map((text) => ({ text, width: widthOf([{ ...run, text }], size, weight) })));
+    let next = 0;
+    for (const unit of units) {
+      let start: number | null = null;
+      for (let i = 0; i < unit.length; i++, next++) {
+        const { text, width } = flat[next];
+        if (text.trim() !== "") start ??= at;
+        at += width;
+        if (text.trim() !== "") ink = at;
+      }
+      starts.push(start ?? at);
+      inks.push(ink);
+    }
+    const width = (from: number, to: number) => Math.max(0, inks[to - 1] - starts[from]);
     const limit = Math.max(max, ...units.map((_, i) => width(i, i + 1)));
 
     let lines = 0;

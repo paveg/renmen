@@ -79,3 +79,14 @@ test("--check lays out without writing", () => {
   assert.equal(cli(file, "--check").stdout, `${file}: ok\n`);
   assert.ok(!existsSync(join(dir, "c.svg")));
 });
+
+test("a background follows the viewer, and the light and dark drawings can share a page", async () => {
+  const { svg } = await renderSvg(source, { background: true });
+  assert.equal(svg.match(/\.page\{fill:/g)?.length, 2);
+  const [light, dark] = [await renderSvg(source, { mode: "light" }), await renderSvg(source, { mode: "dark" })].map(({ svg }) => /class="(\w+)"/.exec(svg)![1]);
+  assert.notEqual(light, dark);
+});
+
+test("refuses a PNG too large to draw", async () => {
+  await assert.rejects(renderPng(source, { scale: 1000 }), /too large; use a smaller scale/);
+});

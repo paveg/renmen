@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { sfnt, woff2, type Table } from "./sfnt.ts";
+import type { Face } from "./theme.ts";
 
 /** A TrueType file: advance widths from its cmap and hmtx tables (kerning is ignored), and cut-down copies. */
 export class Font {
@@ -161,15 +162,13 @@ function cmapOf(mapped: (readonly [code: number, glyph: number])[]): Buffer {
   return out;
 }
 
-const FILES = {
+const FILES: Record<Face, string> = {
   latin: "ShantellSans-Medium-Latin.ttf",
   latinBold: "ShantellSans-Bold-Latin.ttf",
   klee: "KleeOne-SemiBold.ttf",
   yomogi: "Yomogi-Regular.ttf",
   code: "MPLUS1Code-Medium-Latin.ttf",
 };
-/** Shantell Sans has two weights. The Japanese faces have one, which the renderer thickens for bold. */
-export type Face = keyof typeof FILES;
 
 const loaded = new Map<Face, Font>();
 /** A face, read from its file the first time it is used. */

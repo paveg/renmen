@@ -1,10 +1,10 @@
 import { layoutFlow, type Direction } from "./layout/flow.ts";
 import { layoutSequence } from "./layout/sequence.ts";
-import { parse, type Diagram } from "./parse.ts";
+import { parse, ParseError, type Diagram } from "./parse.ts";
 import { toPng } from "./png.ts";
 import type { Scene } from "./scene.ts";
 import { charsByFace, toSvg } from "./svg.ts";
-import { plain, setIn } from "./text.ts";
+import { MissingGlyph, plain, setIn } from "./text.ts";
 import { TYPE, type KeyPlace, type Mode, type Style } from "./theme.ts";
 
 export { parse, ParseError, type Diagram } from "./parse.ts";
@@ -33,7 +33,13 @@ export interface Composition {
 
 /** Lay the diagram out several ways and keep the shortest that is shown near full size at `fit`, or else the one with the largest text. */
 export function compose(diagram: Diagram, options: LayoutOptions = {}): Composition {
-  return setIn(options.style ?? diagram.settings.style ?? "sketch", () => composed(diagram, options));
+  try {
+    return setIn(options.style ?? diagram.settings.style ?? "sketch", () => composed(diagram, options));
+  } catch (error) {
+    if (!(error instanceof MissingGlyph)) throw error;
+    const line = diagram.source.findIndex((text) => !text.trimStart().startsWith("#") && text.includes(error.char));
+    throw new ParseError(line + 1, error.message);
+  }
 }
 
 function composed(diagram: Diagram, { fit = 768, direction = "auto", legend = diagram.settings.legend ?? "auto" }: LayoutOptions): Composition {
@@ -85,7 +91,7 @@ export function pngOf(diagram: Diagram, { scene }: Composition, options: PngOpti
     background: options.background ?? true,
     embedFonts: false,
   });
-  return toPng(svg, charsByFace(scene), options.scale ?? 2);
+  return toPng(svg, charsByFace(scene), scene, options.scale ?? 2);
 }
 
 export async function renderSvg(source: string, options: RenderOptions = {}): Promise<Composition & { svg: string }> {

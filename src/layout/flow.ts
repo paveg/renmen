@@ -2,7 +2,7 @@ import { inset } from "../form.ts";
 import { drawBox, label, noteRoom, type Label } from "../label.ts";
 import type { Edge, Flow, FlowNode, Section } from "../parse.ts";
 import { MARGIN, mean, setLines, TIP, widest, type Point, type Scene, type Shape } from "../scene.ts";
-import { wrap, type Line } from "../text.ts";
+import { wrap, type Line, type Weight } from "../text.ts";
 import { TYPE, type KeyPlace } from "../theme.ts";
 
 // Lanes run along the main axis and nodes along the cross axis: "right" puts main on x, "down" puts it on y.
@@ -28,6 +28,11 @@ const HEADING_LEADING = 22;
 const SIDE_HEADING = 112;
 const ZONE_PAD = 20;
 const ZONE_LABEL = 28;
+
+/** The lines of a label, broken only where the author did, and the height they take. */
+const labelLines = (text: string, weight: Weight = "medium"): Line[] => (text ? wrap(text, TYPE.body, weight, 1e6) : []);
+const labelHeight = ({ label }: Edge): number => labelLines(label).length * LABEL_LEADING;
+const zoneLabel = (text: string): number => ZONE_LABEL + (labelLines(text, "bold").length - 1) * LABEL_LEADING;
 
 /** A node, or the point where a long edge passes through a lane. */
 interface Slot {
@@ -89,12 +94,17 @@ interface Segment {
   track: number;
   gutter: number;
 }
+interface Heading {
+  title: Line[];
+  sub: Line[];
+  width: number;
+}
+const headingHeight = ({ title, sub }: Heading): number => title.length * HEADING_LEADING + sub.length * LABEL_LEADING;
 interface LaneBox {
   slots: Slot[];
   size: number;
   main: number;
-  title: Line[];
-  sub: Line[];
+  heading: Heading;
 }
 interface Placed {
   lanes: LaneBox[];
@@ -147,13 +157,10 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     });
     const size = Math.max(down ? 0 : 100, ...slots.map(({ words }) => (down ? words!.height : words!.width)));
     const room = down ? SIDE_HEADING : size;
-    return {
-      slots,
-      size,
-      main: 0,
-      title: lane.title ? wrap(lane.title, TYPE.heading, "bold", room) : [],
-      sub: lane.sub ? wrap(lane.sub, TYPE.body, "medium", room) : [],
-    };
+    const title = lane.title ? wrap(lane.title, TYPE.heading, "bold", room) : [];
+    const sub = lane.sub ? wrap(lane.sub, TYPE.body, "medium", room) : [];
+    const heading = { title, sub, width: Math.ceil(Math.max(widest(title, TYPE.heading, "bold"), widest(sub, TYPE.body, "medium"))) };
+    return { slots, size: Math.max(size, down ? headingHeight(heading) : heading.width), main: 0, heading };
   });
 
   // Ports: edges of one kind leave from one point and arrive at one. Labels sit at arrowheads, so there each label has its own.
@@ -200,7 +207,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     connect(edge, last, far, reversed);
   }
 
-  const labelWidth = (edge: Edge) => (edge.label ? widest(wrap(edge.label, TYPE.body, "medium", 1e6), TYPE.body, "medium") : 0);
+  const labelWidth = (edge: Edge) => widest(labelLines(edge.label), TYPE.body, "medium");
   /** Whether the edge's arrowhead, and so its label, is in this segment. */
   const arrives = (segment: Segment) => segment.loop || (segment.reversed ? segment.near : segment.far).via === "";
   const sides = new Map<string, Port[]>();
@@ -215,10 +222,11 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     const { slot } = group[0];
     const labels = group.filter((port) => port.labelled).map((port) => Math.max(...port.segments.map((s) => labelWidth(s.edge))));
     const longest = Math.max(0, ...labels);
-    const step = labels.length === 0 ? 18 : down ? longest + 24 : 26;
+    const tallest = Math.max(0, ...group.filter((port) => port.labelled).flatMap((port) => port.segments.map((s) => labelHeight(s.edge))));
+    const step = labels.length === 0 ? 18 : down ? longest + 24 : tallest + 5;
     steps.set(group, step);
     slot.size = Math.max(slot.size, (group.length - 1) * step + (labels.length && !down ? 50 : 32));
-    slot.room = Math.max(slot.room, slot.size, labels.length && down ? (group.length - 1) * step + 2 * (longest + 14) : 0);
+    slot.room = Math.max(slot.room, slot.size, labels.length ? (group.length - 1) * step + 2 * (down ? longest + 14 : tallest + 4) : 0);
   }
 
   // Boxes of a lane that are nearly the same size are made the same.
@@ -231,14 +239,14 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   for (const { edge, paired } of links) {
     const lane = lanes[edge.from.lane];
     const long = labelWidth(edge);
-    lane.size = Math.max(lane.size, down ? (long ? (paired ? 80 : 56) : 0) : 2 * (long + (paired ? 28 : 18)));
+    lane.size = Math.max(lane.size, down ? (long ? 2 * (labelHeight(edge) + (paired ? 19 : 7)) : 0) : 2 * (long + (paired ? 28 : 18)));
   }
   // Boxes in a lane share one depth. A diamond, and down the page a pill, would lose its shape to that.
   const own = ({ node }: Slot) => node!.form === "decision" || (down && node!.form === "pill");
   const natural = ({ words }: Slot) => (down ? words!.height : words!.width);
   for (const lane of lanes) {
     const real = lane.slots.filter((slot) => !slot.via);
-    const shared = Math.max(down ? 0 : 100, ...real.filter((slot) => !own(slot)).map(natural));
+    const shared = Math.max(down ? 0 : Math.max(100, lane.heading.width), ...real.filter((slot) => !own(slot)).map(natural));
     for (const slot of real) slot.depth = own(slot) ? natural(slot) : shared;
   }
   const groups: Group[] = section.lanes.flatMap((lane, index) =>
@@ -263,7 +271,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   if (!down) {
     section.zones.forEach((text, zone) => {
       const host = lanes[section.lanes.findIndex((lane) => lane.zone === zone)];
-      host.size = Math.max(host.size, widest(wrap(text, TYPE.body, "bold", 1e6), TYPE.body, "bold"));
+      host.size = Math.max(host.size, widest(labelLines(text, "bold"), TYPE.body, "bold"));
     });
   }
   const linksBetween = (a: Slot, b: Slot) => links.filter(({ first, second }) => first === a && second === b);
@@ -272,7 +280,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   const apart = (a: Slot, b: Slot) => {
     const joined = linksBetween(a, b);
     const wide = Math.max(0, ...joined.map(({ edge }) => labelWidth(edge)));
-    const gap = joined.length ? Math.max(LINK_GAP[direction], down && wide ? wide + 34 : 0) : a.via || b.via ? PASS_GAP : NODE_GAP;
+    const gap = joined.length ? Math.max(LINK_GAP[direction], wide ? (down ? wide + 34 : Math.max(...joined.map(({ edge }) => labelHeight(edge))) + 30) : 0) : a.via || b.via ? PASS_GAP : NODE_GAP;
     const grouped = a.node && b.node && a.node.group >= 0 && a.node.group === b.node.group;
     return a.room / 2 + a.trail + gap + (a.via || b.via || grouped ? 0 : spare[a.lane]) + b.lead + b.room / 2;
   };
@@ -407,8 +415,11 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
       // Down the page, the label of a group sits to the left of the first line into it.
       const labelled = down && port.side === "start" && port.slot.lead > 0 && other.at < port.at;
       // Its label sits to its right, and has to stay in the room kept for it.
+      const tall = !down && port.labelled ? Math.max(...port.segments.map((s) => labelHeight(s.edge))) : 0;
+      // Across the page it sits above it.
+      const upward = tall ? port.slot.room / 2 - tall - 3 : slack;
       const beyond = down && port.labelled ? port.slot.room / 2 - 14 - Math.max(...port.segments.map((s) => labelWidth(s.edge))) : slack;
-      if (alone && !labelled && Math.abs(port.at - other.at) <= slack && other.at - port.at <= beyond) port.at = other.at;
+      if (alone && !labelled && Math.abs(port.at - other.at) <= slack && other.at - port.at <= beyond && port.at - other.at <= upward) port.at = other.at;
     }
   }
 
@@ -426,10 +437,10 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   const opens = (index: number, labels: number) => {
     let out = labels;
     const inner = groups.filter(({ lane }) => lane === index);
-    if (inner.length) out += GROUP_PAD + (down ? LABEL_LEADING : 0);
+    if (inner.length) out += GROUP_PAD + (down ? Math.max(...inner.map(({ label }) => label.length)) * LABEL_LEADING : 0);
     for (const group of inner) group.before = out;
     const zone = zones.find(({ first }) => first === index);
-    if (zone) zone.before = out += ZONE_PAD + (down ? ZONE_LABEL : 0);
+    if (zone) zone.before = out += ZONE_PAD + (down ? zoneLabel(section.zones[zones.indexOf(zone)]) : 0);
     return out === labels ? 0 : out + 8 - labels;
   };
   const closes = (index: number, labels: number) => {
@@ -449,7 +460,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     const here = within.filter((segment) => !segment.loop);
     const loops = within.filter((segment) => segment.loop);
     const room = (reversed: boolean) => {
-      const widths = within.filter((s) => (s.reversed || s.loop) === reversed && s.edge.label && arrives(s)).map((s) => (down ? LABEL_LEADING + 18 : labelWidth(s.edge) + 24));
+      const widths = within.filter((s) => (s.reversed || s.loop) === reversed && s.edge.label && arrives(s)).map((s) => (down ? labelHeight(s.edge) + 18 : labelWidth(s.edge) + 24));
       // An arrowhead needs a level stretch behind it.
       const heads = within.some((s) => (s.reversed || s.loop) === reversed && arrives(s));
       return Math.max(heads ? 14 : 0, ...widths);
@@ -479,7 +490,7 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
     zone.high = Math.max(...inside.map((slot) => slot.center + slot.room / 2 + slot.trail)) + ZONE_PAD;
     if (!down) continue;
     // Lines come in from above, so the zone's label must end before the first of them.
-    const label = widest(wrap(section.zones[zones.indexOf(zone)], TYPE.body, "bold", 1e6), TYPE.body, "bold");
+    const label = widest(labelLines(section.zones[zones.indexOf(zone)], "bold"), TYPE.body, "bold");
     const entries = segments.filter((segment) => segment.gutter === zone.first - 1).map(({ to }) => to.at);
     zone.low = Math.min(zone.low, Math.min(...entries, zone.high) - label - 32);
   }
@@ -502,10 +513,19 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
   const down = options.direction === "down";
   const placed = flow.sections.map((section) => place(section, options));
   const headed = flow.sections.some((section) => section.lanes.some((lane) => lane.title || lane.sub));
-  const side = down && headed ? SIDE_HEADING + 16 : 0;
+  const side = down && headed ? Math.max(SIDE_HEADING, ...placed.flatMap(({ lanes }) => lanes.map(({ heading }) => heading.width))) + 16 : 0;
   const content = Math.max(...placed.map((p) => (down ? p.cross + side : p.main)));
-  const titleWidth = widest(flow.title ? wrap(flow.title, TYPE.title, "bold", content) : [], TYPE.title, "bold");
-  const width = Math.ceil(Math.max(content, titleWidth));
+  // A word too long to break widens the page.
+  const needs = (text: string, size: number, weight: Weight, room = content) => (text ? widest(wrap(text, size, weight, room), size, weight) : 0);
+  const width = Math.ceil(
+    Math.max(
+      content,
+      needs(flow.title, TYPE.title, "bold"),
+      needs(flow.lead, TYPE.body, "medium"),
+      ...flow.sections.map(({ title }) => needs(title, TYPE.section, "bold")),
+      ...flow.legend.map(({ text }) => needs(text, TYPE.body, "medium", content - 48) + 48),
+    ),
+  );
 
   const shapes: Shape[] = [];
   let y = MARGIN;
@@ -522,8 +542,9 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
     if (title) y = setLines(shapes, wrap(title, TYPE.section, "bold", width), MARGIN, y, { size: TYPE.section, leading: 27, weight: "bold", tone: "ink" }) + 12;
 
     const { lanes, zones } = section;
-    if (zones.length > 0 && !down) y += ZONE_LABEL + ZONE_PAD - 8;
-    const heading = down ? 0 : Math.max(...lanes.map((lane) => lane.title.length * HEADING_LEADING + lane.sub.length * LABEL_LEADING));
+    const zoneTop = Math.max(0, ...flow.sections[index].zones.map(zoneLabel));
+    if (zones.length > 0 && !down) y += zoneTop + ZONE_PAD - 8;
+    const heading = down ? 0 : Math.max(...lanes.map((lane) => headingHeight(lane.heading)));
     const nodesTop = y + (heading ? heading + 12 : 0);
     // Sections share one width, so a shorter one spreads its lanes over it.
     const spread = !down && lanes.length > 1 ? (width - section.main) / (lanes.length - 1) : 0;
@@ -534,12 +555,12 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
     lanes.forEach((lane, i) => {
       const at = mainAt(lane.main, i);
       const { panel } = flow.sections[index].lanes[i];
-      const height = lane.title.length * HEADING_LEADING + lane.sub.length * LABEL_LEADING;
+      const height = headingHeight(lane.heading);
       if (panel && down) shapes.push({ type: "panel", x: MARGIN - 10, y: at - 10, width: width + 20, height: lane.size + 20 });
       if (panel && !down) shapes.push({ type: "panel", x: at - 10, y: y - 8, width: lane.size + 20, height: nodesTop - y + section.cross + 18 });
       const top = down ? at + (lane.size - height) / 2 : y;
-      const next = setLines(shapes, lane.title, down ? MARGIN : at, top, { size: TYPE.heading, leading: HEADING_LEADING, weight: "bold", tone: "ink" });
-      setLines(shapes, lane.sub, down ? MARGIN : at, next, { size: TYPE.body, leading: LABEL_LEADING, tone: "sub" });
+      const next = setLines(shapes, lane.heading.title, down ? MARGIN : at, top, { size: TYPE.heading, leading: HEADING_LEADING, weight: "bold", tone: "ink" });
+      setLines(shapes, lane.heading.sub, down ? MARGIN : at, next, { size: TYPE.body, leading: LABEL_LEADING, tone: "sub" });
     });
 
     zones.forEach(({ first, last, before, after, low, high }, i) => {
@@ -547,10 +568,10 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
       const end = mainAt(lanes[last].main + lanes[last].size, last) + after;
       const frame = down
         ? { x: side ? MARGIN - 14 : low + crossOrigin, y: start, width: side ? width + 28 : high - low, height: end - start }
-        : { x: start, y: y - ZONE_LABEL - 12, width: end - start, height: nodesTop - y + section.cross + ZONE_LABEL + 32 };
+        : { x: start, y: y - zoneTop - 12, width: end - start, height: nodesTop - y + section.cross + zoneTop + 32 };
       shapes.push({ type: "frame", key: `zone${index}.${i}`, ...frame });
       const { zones: labels } = flow.sections[index];
-      const line = wrap(labels[i], TYPE.body, "bold", 1e6);
+      const line = labelLines(labels[i], "bold");
       setLines(shapes, line, frame.x + 16, frame.y + 9, { size: TYPE.body, leading: LABEL_LEADING, weight: "bold", tone: "sub" });
     });
 
@@ -578,14 +599,14 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
       shapes.push({ type: "stroke", key: `${edge.from.id}>${edge.to.id}`, points: [begin, stop], axis: down ? "x" : "y", role: edge.role, dashed: edge.dashed });
       shapes.push({ type: "head", key: `${edge.from.id}>${edge.to.id}`, at: stop, to: down ? (onward ? "right" : "left") : onward ? "down" : "up", role: edge.role });
       if (!edge.label) continue;
-      const line = wrap(edge.label, TYPE.body, "medium", 1e6);
+      const line = labelLines(edge.label);
       const size = widest(line, TYPE.body, "medium");
       // Centred between the boxes, or between their groups' frames when they are in different ones.
       const middle = point(main, (first.center + first.room / 2 + first.trail + second.center - second.room / 2 - second.lead) / 2);
       const before = offset <= 0;
       const [x, top] = down
-        ? [middle[0] - size / 2, before ? middle[1] - LABEL_LEADING - 5 : middle[1] + 5]
-        : [paired && before ? middle[0] - 11 - size : middle[0] + 11, middle[1] - LABEL_LEADING / 2];
+        ? [middle[0] - size / 2, before ? middle[1] - labelHeight(edge) - 5 : middle[1] + 5]
+        : [paired && before ? middle[0] - 11 - size : middle[0] + 11, middle[1] - labelHeight(edge) / 2];
       setLines(shapes, line, x, top, { size: TYPE.body, leading: LABEL_LEADING, tone: edge.role === "base" ? "sub" : edge.role });
     }
 
@@ -599,11 +620,13 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
         const track = mainAt(segment.track, near.lane);
         const [begin, tip] = [point(start - sink(near, from.at), from.at), point(start - sink(far, to.at) + TIP, to.at)];
         shapes.push({ type: "stroke", key: `${near.id}>${far.id}`, points: [begin, point(track, from.at), point(track, to.at), tip], axis, role: edge.role, dashed: edge.dashed });
+        if (drawn.has(tip.join())) continue;
+        drawn.add(tip.join());
         shapes.push({ type: "head", key: `${near.id}>${far.id}`, at: tip, to: down ? "up" : "left", role: edge.role });
         if (edge.label) {
-          const line = wrap(edge.label, TYPE.body, "medium", 1e6);
+          const line = labelLines(edge.label);
           const side = point(start, to.at);
-          const [x, top] = down ? [side[0] + 11, side[1] + 14] : [side[0] + 18, side[1] - LABEL_LEADING - 3];
+          const [x, top] = down ? [side[0] + 11, side[1] + 14] : [side[0] + 18, side[1] - labelHeight(edge) - 3];
           setLines(shapes, line, x, top, { size: TYPE.body, leading: LABEL_LEADING, tone: edge.role === "base" ? "sub" : edge.role });
         }
         continue;
@@ -625,12 +648,12 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
       drawn.add(key);
       shapes.push({ type: "head", key, at: tip, to: headAtEnd ? (down ? "down" : "right") : down ? "up" : "left", role: edge.role });
       if (!edge.label) continue;
-      const line = wrap(edge.label, TYPE.body, "medium", 1e6);
+      const line = labelLines(edge.label);
       const size = widest(line, TYPE.body, "medium");
       const side = headAtEnd ? point(end, to.at) : point(start, from.at);
       const [x, top] = down
-        ? [side[0] + 11, headAtEnd ? side[1] - 14 - LABEL_LEADING : side[1] + 14]
-        : [headAtEnd ? side[0] - 18 - size : side[0] + 18, side[1] - LABEL_LEADING - 3];
+        ? [side[0] + 11, headAtEnd ? side[1] - 14 - labelHeight(edge) : side[1] + 14]
+        : [headAtEnd ? side[0] - 18 - size : side[0] + 18, side[1] - labelHeight(edge) - 3];
       setLines(shapes, line, x, top, { size: TYPE.body, leading: LABEL_LEADING, tone: edge.role === "base" ? "sub" : edge.role });
     }
 
@@ -665,7 +688,39 @@ export function layoutFlow(flow: Flow, options: FlowOptions): Scene {
   return { width: width + MARGIN * 2, height: Math.ceil(y - 32 + MARGIN), shapes };
 }
 
-/** Where a block this size fits with room to spare in a space closed on all sides, such as the middle of a loop: the roomiest place, or null. */
+const CELL = 4;
+/** Tells whether boxes and the lines between them close around a point, by filling the page from its edges. */
+function enclosure(shapes: Shape[], width: number, height: number): ((x: number, y: number) => boolean) | null {
+  const [columns, rows] = [Math.ceil(width / CELL) + 2, Math.ceil(height / CELL) + 2];
+  const grid = new Uint8Array(columns * rows);
+  /** Fill a stretch of the page, a little widened so that an arrow touches its box. */
+  const wall = (left: number, right: number, top: number, bottom: number) => {
+    const cell = (value: number, end: number) => Math.min(end - 2, Math.max(1, Math.floor(value / CELL) + 1));
+    for (let row = cell(top - TIP, rows); row <= cell(bottom + TIP, rows); row++) grid.fill(1, row * columns + cell(left - TIP, columns), row * columns + cell(right + TIP, columns) + 1);
+  };
+  for (const shape of shapes) {
+    if (shape.type === "box") wall(shape.x, shape.x + shape.width, shape.y, shape.y + shape.height);
+    if (shape.type !== "stroke" || shape.role === "rule") continue;
+    shape.points.slice(1).forEach(([x, y], i) => {
+      const [px, py] = shape.points[i];
+      wall(Math.min(x, px), Math.max(x, px), Math.min(y, py), Math.max(y, py));
+    });
+  }
+  const open = [0];
+  grid[0] = 2;
+  for (let at = open.pop(); at !== undefined; at = open.pop()) {
+    const column = at % columns;
+    for (const next of [column > 0 ? at - 1 : -1, column < columns - 1 ? at + 1 : -1, at - columns, at + columns]) {
+      if (next < 0 || next >= grid.length || grid[next] !== 0) continue;
+      grid[next] = 2;
+      open.push(next);
+    }
+  }
+  if (!grid.includes(0)) return null;
+  return (x, y) => grid[(Math.floor(y / CELL) + 1) * columns + Math.floor(x / CELL) + 1] === 0;
+}
+
+/** Where a block this size fits with room to spare inside a loop: the roomiest place, or null. */
 function clearing(shapes: Shape[], width: number, height: number): Point | null {
   const ROOM = 22;
   const taken = shapes.flatMap((shape): { left: number; right: number; top: number; bottom: number }[] => {
@@ -685,9 +740,12 @@ function clearing(shapes: Shape[], width: number, height: number): Point | null 
   });
   let best: { at: Point; room: number } | null = null;
   const [right, bottom] = [Math.max(...taken.map((t) => t.right)), Math.max(...taken.map((t) => t.bottom))];
+  const inLoop = enclosure(shapes, right, bottom);
+  if (!inLoop) return null;
   for (let y = ROOM; y + height < bottom; y += 2) {
     const beside = taken.filter((t) => t.top < y + height + ROOM && t.bottom > y - ROOM);
     for (let x = ROOM; x + width < right; x += 4) {
+      if (!inLoop(x + width / 2, y + height / 2)) continue;
       let [before, after, above, below] = [Infinity, Infinity, Infinity, Infinity];
       for (const t of beside) {
         if (t.left < x) before = Math.min(before, x - t.right);

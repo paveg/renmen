@@ -44,3 +44,9 @@ test("honours a written line break and reports a missing glyph", () => {
   assert.deepEqual(read(wrap("一\\n二", 13, "medium", 500)), ["一", "二"]);
   assert.throws(() => wrap("🚀", 13, "medium", 500), /no glyph for "🚀" \(U\+1F680\)/);
 });
+
+test("wraps a very long text in little time", () => {
+  const start = performance.now();
+  wrap("これは長い説明の文章であり、箱の中に収まるように折り返されます。".repeat(160), 14, "medium", 216);
+  assert.ok(performance.now() - start < 2000);
+});

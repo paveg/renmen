@@ -29,7 +29,9 @@ export function layoutSequence(diagram: Sequence, { measure }: { measure: number
   actors.forEach((actor, i) => (actor.x = x += gaps[i]));
   const loops = messages.filter(({ low, high }) => low === high && low === actors.length - 1).map(({ size }) => size + LOOP + 10);
   const content = x - MARGIN + Math.max(actors.at(-1)!.words.width / 2, ...loops);
-  const width = Math.ceil(Math.max(content, widest(wrap(diagram.title, TYPE.title, "bold", content), TYPE.title, "bold")));
+  const width = Math.ceil(
+    Math.max(content, widest(wrap(diagram.title, TYPE.title, "bold", content), TYPE.title, "bold"), widest(wrap(diagram.lead, TYPE.body, "medium", content), TYPE.body, "medium")),
+  );
 
   const shapes: Shape[] = [];
   let y = MARGIN;

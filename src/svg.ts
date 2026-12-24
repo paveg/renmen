@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { fontOf, type Face } from "./font.ts";
+import { fontOf } from "./font.ts";
 import { box, head, trace } from "./pen.ts";
 import type { Scene, Shape } from "./scene.ts";
 import { faceOf, sizeOf, widthOf } from "./text.ts";
-import { colors, PAGE, type Mode, type Style } from "./theme.ts";
+import { colors, PAGE, type Face, type Mode, type Style } from "./theme.ts";
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]!);
 const round = (value: number) => Number(value.toFixed(1));
@@ -71,8 +71,8 @@ export interface SvgOptions {
 export function toSvg(scene: Scene, options: SvgOptions): string {
   const { width, height } = scene;
   const body = scene.shapes.map((shape) => draw(shape, options.style)).join("");
-  // Class and font names carry a hash of the drawing, so several can be inlined in one page.
-  const id = `rm${createHash("sha256").update(body).digest("hex").slice(0, 8)}`;
+  // Class and font names carry a hash of the drawing, so several can be inlined in one page, the light and the dark one of a diagram too.
+  const id = `rm${createHash("sha256").update(options.mode + body).digest("hex").slice(0, 8)}`;
   const scoped = (css: string) => css.replace(/(^|\})(?=\.)/g, `$1.${id} `);
 
   let fonts = "";
@@ -85,13 +85,13 @@ export function toSvg(scene: Scene, options: SvgOptions): string {
     });
     fonts = faces.join("");
   }
+  const themed = (mode: Mode) => scoped(colors(mode) + (options.background ? `.page{fill:${PAGE[mode].background}}` : ""));
   const css =
     fonts +
     `.${id} text{font-family:${own("latin")}"Shantell Sans",sans-serif;font-weight:500;stroke-width:0;stroke-linejoin:round}` +
     scoped(`.bold{font-weight:700}.klee{font-family:${own("klee")}"Klee One","Klee One SemiBold","Hiragino Maru Gothic ProN",sans-serif;font-weight:600;stroke-width:.014em}.klee.bold{stroke-width:.055em}.yomogi{font-family:${own("yomogi")}Yomogi,"Hiragino Maru Gothic ProN",sans-serif;font-weight:400;stroke-width:.03em}.yomogi.bold{stroke-width:.075em}.code{font-family:${own("code")}"M PLUS 1 Code",monospace;font-weight:500}.l{fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.b{stroke-width:1.3}.s-main{stroke-width:2.1}.rule{stroke-width:1.2}.dash{stroke-dasharray:7 6}.frame{stroke-width:1}`) +
-    (options.mode === "auto" ? `${scoped(colors("light"))}@media(prefers-color-scheme:dark){${scoped(colors("dark"))}}` : scoped(colors(options.mode)));
-  const mode = options.mode === "auto" ? "light" : options.mode;
-  const page = options.background ? `<rect width="${width}" height="${height}" fill="${PAGE[mode].background}"/>` : "";
+    (options.mode === "auto" ? `${themed("light")}@media(prefers-color-scheme:dark){${themed("dark")}}` : themed(options.mode));
+  const page = options.background ? `<rect width="${width}" height="${height}" class="page"/>` : "";
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" class="${id}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img">` +
     `<title>${escape(options.title)}</title>${options.description ? `<desc>${escape(options.description)}</desc>` : ""}` +

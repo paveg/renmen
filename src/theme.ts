@@ -10,6 +10,8 @@ export const ROLES = {
 } as const;
 export type Role = keyof typeof ROLES;
 export type Mode = "light" | "dark";
+/** Shantell Sans has two weights. The Japanese faces have one, which the renderer thickens for bold. */
+export type Face = "latin" | "latinBold" | "klee" | "yomogi" | "code";
 /** The hand it is drawn in: a steady one with Klee One, or a loose one with Yomogi and, for Latin, Shantell Sans. */
 export const STYLES = ["sketch", "rough"] as const;
 export type Style = (typeof STYLES)[number];

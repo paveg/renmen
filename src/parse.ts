@@ -65,6 +65,8 @@ interface Head {
   title: string;
   lead: string;
   settings: Settings;
+  /** The lines it was read from, to name one in an error. */
+  source: string[];
 }
 export interface Flow extends Head {
   kind: "flow";
@@ -117,14 +119,21 @@ const halves = (text: string): [string, string] => {
 };
 
 export function parse(source: string): Diagram {
-  const lines = source.split(/\r?\n/);
+  // A byte order mark is no indent, a tab is a space, and a letter typed apart from its marks (か and ゛) is one letter.
+  const lines = source
+    .replace(/^\uFEFF/, "")
+    .replaceAll("\t", " ")
+    .replace(/[\p{Script=Latin}\p{Script=Hiragana}\p{Script=Katakana}]\p{M}+/gu, (letter) => letter.normalize("NFC"))
+    .split(/\r?\n/);
   let kind: Diagram["kind"] | null = null;
-  const head: Head = { title: "", lead: "", settings: {} };
+  const head: Head = { title: "", lead: "", settings: {}, source: lines };
   const sections: Section[] = [];
   const legend: Legend[] = [];
   const actors: Item[] = [];
   const messages: Message[] = [];
   const nodes = new Map<string, FlowNode>();
+  /** The line each section, zone, lane and group is on. */
+  const lineOf = new Map<string, number>();
   let zoned = false;
   let grouped = false;
   const addSection = (title: string) => {
@@ -163,7 +172,7 @@ export function parse(source: string): Diagram {
       if (word === "group") {
         if (grouped && !lane.nodes.some((node) => node.group === lane.groups.length - 1)) fail("the group above has no nodes");
         grouped = rest !== "";
-        if (grouped) lane.groups.push(rest);
+        if (grouped) lineOf.set(`group ${sections.length - 1} ${section.lanes.length - 1} ${lane.groups.push(rest) - 1}`, index + 1);
         return;
       }
       if (nodes.has(word)) fail(`id ${word} is already used`);
@@ -188,6 +197,7 @@ export function parse(source: string): Diagram {
       case "section":
         belongs("flow");
         addSection(rest);
+        lineOf.set(`section ${sections.length - 1}`, index + 1);
         return;
       case "zone": {
         belongs("flow");
@@ -195,7 +205,7 @@ export function parse(source: string): Diagram {
         const section = sections.at(-1)!;
         if (zoned && !section.lanes.some((lane) => lane.zone === section.zones.length - 1)) fail("the zone above has no lanes");
         zoned = rest !== "";
-        if (zoned) section.zones.push(rest);
+        if (zoned) lineOf.set(`zone ${sections.length - 1} ${section.zones.push(rest) - 1}`, index + 1);
         return;
       }
       case "lane": {
@@ -204,6 +214,7 @@ export function parse(source: string): Diagram {
         const [title, sub] = halves(rest);
         const section = sections.at(-1)!;
         section.lanes.push({ title, sub, panel: dashed, zone: zoned ? section.zones.length - 1 : -1, groups: [], nodes: [] });
+        lineOf.set(`lane ${sections.length - 1} ${section.lanes.length - 1}`, index + 1);
         grouped = false;
         return;
       }
@@ -254,10 +265,17 @@ export function parse(source: string): Diagram {
   if (kind === "sequence") {
     return { kind, ...head, actors, messages };
   }
-  const empty = sections.findIndex((section) => section.lanes.length === 0 || section.lanes.some((lane) => lane.nodes.length === 0));
   if (nodes.size === 0) throw new ParseError(lines.length, "nothing to draw: add a lane with nodes, or actors with messages");
-  if (sections.some(({ zones, lanes }) => zones.some((_, i) => !lanes.some((lane) => lane.zone === i)))) throw new ParseError(lines.length, "a zone has no lanes");
-  if (sections.some(({ lanes }) => lanes.some(({ groups, nodes }) => groups.some((_, i) => !nodes.some((node) => node.group === i))))) throw new ParseError(lines.length, "a group has no nodes");
-  if (empty >= 0) throw new ParseError(lines.length, `section ${empty + 1} has a lane with no nodes`);
+  sections.forEach(({ zones, lanes }, s) => {
+    const empty = (key: string, message: string) => {
+      throw new ParseError(lineOf.get(key) ?? 1, message);
+    };
+    if (lanes.length === 0) empty(`section ${s}`, "this section has no lanes");
+    zones.forEach((_, z) => lanes.some((lane) => lane.zone === z) || empty(`zone ${s} ${z}`, "this zone has no lanes"));
+    lanes.forEach((lane, l) => {
+      if (lane.nodes.length === 0) empty(`lane ${s} ${l}`, "this lane has no nodes");
+      lane.groups.forEach((_, g) => lane.nodes.some((node) => node.group === g) || empty(`group ${s} ${l} ${g}`, "this group has no nodes"));
+    });
+  });
   return { kind: "flow", ...head, sections, legend };
 }

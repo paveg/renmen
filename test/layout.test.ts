@@ -158,6 +158,22 @@ test("a legend goes inside a loop with room for it, and below when asked", () =>
   }
 });
 
+test("a legend stays below where no loop closes around the space", () => {
+  for (const source of [
+    "lane\n a A\n x X\nlane\n b B | 一\\n二\\n三\n y Y | 一\\n二\\n三\nlane\n c C\n z Z\nedge a -> b\nedge b -> c\nlegend 待つ ~",
+    "section 一\nlane\n a A\nlane\n b B\nedge a -> b ~\nsection 二\nlane\n c C\nlane\n d D\nedge c -> d\nlegend 待つ ~",
+  ]) {
+    const { scene } = compose(parse(source), { direction: "right" });
+    const key = words(scene).find(({ what }) => what === "待つ")!;
+    assert.ok(key.top > Math.max(...boxes(scene).map(({ bottom }) => bottom)));
+  }
+});
+
+test("edges that share an arrowhead share its label", () => {
+  const { scene } = compose(parse("lane\n a A\n b B\n c C\n d D\nedge a b -> d : 済み"), { direction: "right" });
+  assert.equal(words(scene).filter(({ what }) => what === "済み").length, 1);
+});
+
 test("nodes keep the order they are written in", () => {
   const { scene } = compose(parse(randomFlow(7)), { direction: "right" });
   const byLane = Map.groupBy(boxes(scene), (box) => box.what.split("_")[0]);

@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  ci-passed:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,3 +23,30 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node dist/cli.js examples/notify.renmen -o /tmp/notify
+
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - run: nix flake check -L
+      # Evaluates every system's outputs, so evaluation must not build anything.
+      - run: nix flake check --all-systems --no-build
+
+  ci-passed:
+    if: always()
+    needs: [test, nix]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              exit 1
+            fi
+          done

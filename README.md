@@ -54,6 +54,14 @@ For a shell, or another agent (give it [`skills/renmen/SKILL.md`](skills/renmen/
 npm install -g renmen
 ```
 
+With Nix, run it without installing, or add it to your profile. The flake also has an overlay
+(`overlays.default`):
+
+```sh
+nix run github:paveg/renmen -- upload.renmen
+nix profile add github:paveg/renmen
+```
+
 | Requirement | Version |
 | --- | --- |
 | Node.js | `>=22.18` (CI runs 24) |

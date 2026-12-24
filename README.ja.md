@@ -49,6 +49,13 @@ CLI や他のエージェントから使う場合は、npm でインストール
 npm install -g renmen
 ```
 
+Nix では、インストールせずに実行することも、プロファイルに追加することもできます。flake には overlay（`overlays.default`）も用意しています。
+
+```sh
+nix run github:paveg/renmen -- upload.renmen
+nix profile add github:paveg/renmen
+```
+
 | 動作環境 | 要件 |
 | --- | --- |
 | Node.js | `>=22.18`（CI では 24 を使用） |

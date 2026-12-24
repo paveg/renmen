@@ -7,8 +7,8 @@ const behind = (page: Page) =>
     await image.decode();
     const canvas = new OffscreenCanvas(9, 9).getContext("2d")!;
     canvas.drawImage(image, 0, 0);
-    if (canvas.getImageData(4, 4, 1, 1).data[3] > 0) throw new Error("the figure covers the desk");
-    return getComputedStyle(document.getElementById("desk")!).backgroundColor;
+    if (canvas.getImageData(4, 4, 1, 1).data[3] > 0) throw new Error("the figure covers the paper");
+    return getComputedStyle(image.parentElement!).backgroundColor;
   });
 
 test("every control can be reached and used from the keyboard", async ({ page, browserName }) => {
@@ -65,12 +65,13 @@ test("follows the viewer's light or dark, until one is picked", async ({ page })
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("");
   await drawn(page);
-  const [body, desk] = [page.locator("body"), page.locator("#desk")];
+  const [body, paper] = [page.locator("body"), page.locator(".paper")];
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await expect(body).toHaveCSS("background-color", "rgb(20, 20, 20)");
   expect(await behind(page)).toBe("rgb(20, 20, 20)");
   await redraw(page, () => page.getByRole("radio", { name: "Light" }).click());
-  await expect(desk).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(paper).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("#desk")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(body).toHaveCSS("background-color", "rgb(20, 20, 20)");
   expect(await behind(page)).toBe("rgb(255, 255, 255)");
 });

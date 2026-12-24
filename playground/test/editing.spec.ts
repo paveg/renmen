@@ -85,7 +85,7 @@ test("a text that takes too long is given up, and the page stays usable meanwhil
   await editor(page).fill(`lane\n${nodes(from)}\nlane\n${nodes(to)}\nedge ${from.join(" ")} -> ${to.join(" ")}`);
   await expect(page.getByText("Still drawing.")).toBeVisible();
   await page.getByRole("radio", { name: "Dark" }).click();
-  await expect(page.locator("#desk")).toHaveCSS("background-color", "rgb(20, 20, 20)");
+  await expect(page.locator(".paper")).toHaveCSS("background-color", "rgb(20, 20, 20)");
   await expect(page.getByText("Download SVG")).not.toHaveAttribute("href");
   await expect(page.getByText("Drawing took too long and was stopped.")).toBeVisible();
   await editor(page).fill("title 短い図\nlane\n a 表");

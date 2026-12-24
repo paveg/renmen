@@ -9,7 +9,7 @@
   --marker: light-dark(#ffe14d, #8f7600);
   --marker-soft: light-dark(#fff6c7, #332d10);
   --gap: 24px;
-  --thumb: calc((100vw - 2 * var(--gap) - 64px) / 13);
+  --thumb: calc((100vw - 2 * var(--gap) - 64px) / 10);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -40,12 +40,9 @@ nav > a { text-decoration-color: transparent; }
   gap: 0 var(--gap);
   height: clamp(560px, 100svh - 148px - var(--thumb), 1000px);
   padding: 12px var(--gap) 16px;
-  background: var(--background);
 }
-.desk[data-mode="light"] { color-scheme: light; color: var(--ink); }
-.desk[data-mode="dark"] { color-scheme: dark; color: var(--ink); }
 
-.editor { grid-area: editor; display: flex; flex-direction: column; min-height: 0; color-scheme: light dark; color: var(--ink); background: var(--tint); border: 1px solid var(--line); border-radius: 12px; }
+.editor { grid-area: editor; display: flex; flex-direction: column; min-height: 0; background: var(--tint); border: 1px solid var(--line); border-radius: 12px; }
 .editor:focus-within { border-color: var(--field); }
 .desk[data-wrong] .editor { border-color: var(--bad-line); }
 #link:not(:empty) { padding: 12px 16px; color: var(--bad-text); background: var(--bad-fill); border-radius: 11px 11px 0 0; font-size: 14px; }
@@ -149,8 +146,12 @@ legend { float: left; padding: 0; margin-right: 8px; color: var(--quiet); white-
 .paper {
   position: relative;
   width: min(100cqw, calc(var(--width) * 1.4px), max(calc(100cqh * var(--width) / var(--height)), calc(var(--width) * .72px)));
-  transition: opacity .2s;
+  border-radius: 8px;
+  background: var(--background);
 }
+.paper > * { transition: opacity .2s; }
+[data-mode="light"] .paper { color-scheme: light; }
+[data-mode="dark"] .paper { color-scheme: dark; }
 .paper:has(#image[hidden]) { visibility: hidden; }
 [data-full] .paper { width: calc(var(--width) * 1px); }
 #image { position: relative; z-index: 1; display: block; width: 100%; height: auto; pointer-events: none; }
@@ -178,7 +179,7 @@ legend { float: left; padding: 0; margin-right: 8px; color: var(--quiet); white-
 .note progress::-webkit-progress-value { background: var(--main-line); transition: width .2s; }
 .note progress::-moz-progress-bar { background: var(--main-line); }
 [data-state="current"] #state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-[data-state="old"] .paper, [data-state="failed"] .paper { opacity: .4; }
+[data-state="old"] .paper > *, [data-state="failed"] .paper > * { opacity: .4; }
 [data-state="old"] #state, [data-state="broken"] #state, [data-state="failed"] #state { padding: 6px 14px; border-radius: 8px; background: var(--bad-fill); color: var(--bad-text); }
 [data-state="blank"] .paper { display: none; }
 [data-state="blank"] .stage { justify-content: center; }
@@ -195,8 +196,8 @@ legend { float: left; padding: 0; margin-right: 8px; color: var(--quiet); white-
 .heading .quiet { min-height: 32px; }
 #examples { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
 #examples button { display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--quiet); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.thumb { display: block; height: var(--thumb); margin-bottom: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--background); }
-.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.thumb { display: block; height: var(--thumb); margin-bottom: 6px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--background); }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
 #examples button:hover { color: var(--ink); }
 #examples button:hover .thumb { border-color: var(--field); }
 #examples [aria-current] { color: var(--ink); font-weight: 600; }
@@ -218,7 +219,7 @@ footer { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 20px var(--gap)
   .choice svg { display: none; }
 }
 @media (max-width: 960px) {
-  :root { --gap: 20px; --thumb: 104px; }
+  :root { --gap: 20px; --thumb: 168px; }
   .top { flex-wrap: wrap; height: auto; padding-block: 14px 12px; gap: 8px 16px; }
   h1 { order: 3; width: 100%; }
   .desk { grid-template: "stage" auto "editor" auto "tools" auto / minmax(0, 1fr); height: auto; gap: 12px; }

@@ -15,14 +15,16 @@ interface Char {
 }
 
 let style: Style = "sketch";
+/** What `wrap` has returned for the diagram being laid out: the layouts that are tried share most of it. */
+let wrapped: Map<string, Line[]> | null = null;
 /** Run a layout with its text set in the faces of a style. The layout must not be async. */
 export function setIn<T>(wanted: Style, layout: () => T): T {
-  const before = style;
-  style = wanted;
+  const before = [style, wrapped] as const;
+  [style, wrapped] = [wanted, new Map()];
   try {
     return layout();
   } finally {
-    style = before;
+    [style, wrapped] = before;
   }
 }
 function scriptOf({ text, code }: Char): Run["script"] {
@@ -137,6 +139,13 @@ function phrases(chars: Char[]): Char[][] {
  * A phrase wider than `max` stays whole, so the caller must size its box from the result.
  */
 export function wrap(source: string, size: number, weight: Weight, max: number): Line[] {
+  const key = `${size} ${weight} ${max} ${source}`;
+  const lines = wrapped?.get(key) ?? broken(source, size, weight, max);
+  wrapped?.set(key, lines);
+  return lines;
+}
+
+function broken(source: string, size: number, weight: Weight, max: number): Line[] {
   return source.split("\\n").flatMap((paragraph) => {
     const units = phrases(trim(toChars(paragraph)));
     const count = units.length;

@@ -40,6 +40,8 @@ without lifting the brush.
 
 ## Install
 
+To try it without installing anything, edit a diagram in the [playground](https://paveg.github.io/renmen/) (the page is in Japanese).
+
 In Claude Code, the plugin brings both the command and a skill that writes, renders and checks the
 diagram:
 

@@ -29,6 +29,7 @@ hand too.
 | 🇯🇵 **Readable Japanese** | Lines break between phrases (文節), and Japanese and Latin letters come from fonts that match. |
 | 🖋️ **Hand-drawn, still legible** | Two styles, `sketch` and `rough`, and a warning when text gets too small for your column. |
 | 📦 **One file to publish** | The SVG carries the characters it uses and both light and dark colors. No web font, no script. |
+| 🔒 **Nothing leaves your machine** | Drawing makes no network calls, and the SVG loads nothing from elsewhere. |
 | ⚡ **No browser** | About 60 ms to SVG and 240 ms to PNG for [a cloud diagram](examples/cloud.renmen), process start included (Apple M3, Node 26). |
 | 🔁 **Repeatable** | The same text gives the same bytes, so a diff of the SVG means the diagram changed. |
 

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { renderPng, renderSvg } from "../src/index.ts";
 
-const source = readFileSync(new URL("../examples/notify.renmen", import.meta.url), "utf8");
+const source = readFileSync(new URL("../examples/notify.ja.renmen", import.meta.url), "utf8");
 const dir = mkdtempSync(join(tmpdir(), "renmen-"));
 after(() => rmSync(dir, { recursive: true }));
 const cli = (...args: string[]) => spawnSync(process.execPath, [new URL("../src/cli.ts", import.meta.url).pathname, ...args], { encoding: "utf8" });

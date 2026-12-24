@@ -28,7 +28,7 @@ hand too.
 |  |  |
 | --- | --- |
 | 🤖 **Made for agents** | A diagram is a dozen lines. Every mistake is listed at once with its line, and each run writes a PNG to look at. |
-| 🇯🇵 **Readable Japanese** | Lines break between phrases (文節), and Japanese and Latin letters come from fonts that match. |
+| 🇯🇵 **Readable Japanese** | Lines break between phrases (文節), and Japanese and Latin letters come from fonts that match. [An example](docs/images/checkout.ja.svg). |
 | 🖋️ **Hand-drawn, still legible** | Two styles, `sketch` and `rough`, and a warning when text gets too small for your column. |
 | 📦 **One file to publish** | The SVG carries the characters it uses and both light and dark colors. No web font, no script. |
 | 🔒 **Nothing leaves your machine** | Drawing makes no network calls, and the SVG loads nothing from elsewhere. |
@@ -66,16 +66,16 @@ In Claude Code, ask for a diagram: "draw how sign-in works", 「この構成を�
 By hand, this is the whole source of the diagram at the top:
 
 ```
-title 変換が遅れても、アップロードは待たせない
+title Uploads never wait for conversion
 lane
-  app アプリ [person]
+  app App [person]
 lane
-  api 画像 API | `POST /images`
+  api Image API | `POST /images`
 lane
-  queue キュー | `image.created` @main
+  queue Queue | `image.created` @main
 lane
-  worker 変換 | WebP を3サイズ @main
-  dlq 退避 | 3回失敗したら @bad
+  worker Convert | WebP in 3 sizes @main
+  dlq Set aside | after 3 failures @bad
 edge app -> api
 edge api -> queue -> worker @main
 edge queue -> dlq @bad ~

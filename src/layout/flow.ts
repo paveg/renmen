@@ -18,6 +18,8 @@ const PASS_GAP = 18;
 const LINK_GAP = { right: 68, down: 52 };
 /** The most a lane with room to spare adds to each of its gaps. */
 const SPARE_GAP = 44;
+/** How far a lane may pass the longest one, on either side, to make a line straight. */
+const OVERHANG = 12;
 const GROUP_PAD = 20;
 const TRACK = 14;
 const LABEL_LEADING = 21;
@@ -292,11 +294,12 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   const lengths = lanes.map(length);
   const longest = Math.max(...lengths);
   lanes.forEach((lane, i) => (spare[i] = Math.min(SPARE_GAP, (longest - lengths[i]) / Math.max(1, lane.slots.length - 1))));
+  let overhang = 0;
   const arrange = (lane: LaneBox, wanted: number[], weights: number[]) => {
     const { slots } = lane;
     if (!slots.length) return;
     // Lines passing through can make a lane longer than that; then nothing bounds it.
-    const bound = length(lane) <= longest + 0.5 ? { low: reach(slots)[0] - longest / 2, high: longest / 2 - reach(slots)[1] } : {};
+    const bound = length(lane) <= longest + 0.5 ? { low: reach(slots)[0] - longest / 2 - overhang, high: longest / 2 + overhang - reach(slots)[1] } : {};
     settle(distances(slots), wanted, { ...bound, weights }).forEach((center, i) => (slots[i].center = center));
   };
 
@@ -317,7 +320,10 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
   for (let round = 0; round < 24; round++) {
     const forward = round % 2 === 0;
     // The gaps are wide by now; let them give a little where that makes a line straight.
-    if (round === 20) spare.forEach((gap, i) => (spare[i] = gap / 2));
+    if (round === 20) {
+      spare.forEach((gap, i) => (spare[i] = gap / 2));
+      overhang = OVERHANG;
+    }
     for (const lane of forward ? lanes : lanes.toReversed()) {
       // A slot with nothing to line up with gives way to those that have.
       const weight = new Map<Slot, number>();
@@ -399,7 +405,9 @@ function place(section: Section, { direction, measure }: FlowOptions): Placed {
       const alone = !port.slot.via && port.segments.length === 1 && sides.get(`${port.slot.id}\0${port.side}`)!.length === 1;
       // Down the page, the label of a group sits to the left of the first line into it.
       const labelled = down && port.side === "start" && port.slot.lead > 0 && other.at < port.at;
-      if (alone && !labelled && Math.abs(port.at - other.at) <= slack) port.at = other.at;
+      // Its label sits to its right, and has to stay in the room kept for it.
+      const beyond = down && port.labelled ? port.slot.room / 2 - 14 - Math.max(...port.segments.map((s) => labelWidth(s.edge))) : slack;
+      if (alone && !labelled && Math.abs(port.at - other.at) <= slack && other.at - port.at <= beyond) port.at = other.at;
     }
   }
 

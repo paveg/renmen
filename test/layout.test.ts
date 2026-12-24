@@ -143,8 +143,8 @@ test("a note is outside its box across the page, and inside it down the page", (
   }
 });
 
-test("a chain is straight where the width allows, whatever stands beside it", () => {
-  const { scene } = compose(parse("lane\n p 長い名前の箱\n a A\n q Q\nlane\n r R\n b B\n s 長い名前の箱\nlane\n c C\nedge a -> b\nedge b -> c"), { direction: "down" });
+test("a chain is straight although the lanes put it a little to either side", () => {
+  const { scene } = compose(parse("lane\n p 長い名\n a A\n q Q\nlane\n r R\n b B\n s 長い名\nlane\n c C\nedge a -> b\nedge b -> c"), { direction: "down" });
   const middle = boxes(scene).filter(({ what }) => "abc".includes(what)).map(({ left, right }) => Math.round((left + right) / 2));
   assert.equal(new Set(middle).size, 1);
 });

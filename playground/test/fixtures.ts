@@ -29,7 +29,7 @@ export const test = base.extend<{ allowed: RegExp; requests: string[]; page: Pag
 
 export const editor = (page: Page) => page.getByRole("textbox", { name: /^(Text|テキスト)$/ });
 export const figure = (page: Page) => page.locator("#image");
-export const drawn = (page: Page) => expect(page.getByText(/^(The diagram matches the text\.|図はテキストのとおりです。)$/)).toBeVisible();
+export const drawn = (page: Page) => expect(page.getByText(/^(The diagram matches the text\.|テキストの内容が図に反映されています。)$/)).toBeVisible();
 export const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
 
 export async function redraw(page: Page, act: () => Promise<unknown>): Promise<void> {

@@ -72,7 +72,7 @@ test("draws with the device's letters until the hand-drawn ones are here", async
   const before = await size(page);
   expect(before.width / before.height).toBeCloseTo(740 / 268, 1);
   await editor(page).fill(example("upload.ja").replace("アプリ", "画面"));
-  await expect(page.getByText("端末の文字で表示しています")).toBeVisible();
+  await expect(page.getByText("端末のフォントで表示しています")).toBeVisible();
   await expect(figure(page)).toHaveAttribute("src", /^blob:/);
   await expect(page.getByText("SVG をダウンロード")).not.toHaveAttribute("href");
   const draft = await size(page);
